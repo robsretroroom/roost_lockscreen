@@ -1,0 +1,224 @@
+name: Build
+
+# The full check of Roost: three jobs side by side. A push to a branch called release-… publishes that version
+# as a pre-release, and only when all of them passed. No other branch ever releases anything.
+# A commit message with "[only SomeTest]" runs just that test class, without comparing pictures, for quick rounds in between.
+
+on:
+  push:
+    branches: [firelight-kit, main, "release-*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The app itself, signed with its own key
+  app:
+    outputs: { signed: "${{ steps.signature.outputs.signed }}" }
+    if: ${{ !contains(github.event.head_commit.message, '[only ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the Firelight kit
+        run: git submodule update --init firelight_kit
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - name: Get Android 16's SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          ls "$ANDROID_HOME/platforms" | grep -qx android-36 || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1", cache-read-only: false }
+
+      # With the four signing secrets the APK is signed with Roost's own key, without them with the debug key.
+      - name: Prepare the release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/roost.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/roost.jks" >> "$GITHUB_ENV"; echo "::notice::Signed with the release key"
+          else echo "::notice::No release key: signed with the debug key"; fi
+
+      - name: Build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          tools/patient.sh gradle :app:assembleRelease 2>&1 | tee build.log
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/Roost.apk
+
+      - name: Show the errors
+        if: failure()
+        run: |
+          { grep -E '^e: ' build.log | head -40; awk '/What went wrong/{on=1} /^\* Try:/{on=0} on' build.log | grep -v '^\s*$' | head -60; } | while IFS= read -r l; do echo "::error::${l//%/%25}"; done
+
+      # With the release key there, the APK has to carry exactly that key. Its fingerprint is no secret: it is in every APK.
+      - name: Whose signature it carries
+        env: { WANT: 1ba226a2d2ddcc031c37c0dad70242ca5e18ee1cb13c9f6706a1316522666a03 }
+        run: |
+          got=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs out/Roost.apk | grep -oP 'SHA-256 digest: \K\w+' | head -1)
+          if [ "$got" = "$WANT" ]; then echo "::notice::Signature: Roost's own release key"; echo "signed=yes" >> "$GITHUB_OUTPUT"
+          elif [ -n "$KEYSTORE_FILE" ]; then echo "::error::Signed with another key than Roost's: $got"; exit 1
+          else echo "::warning::Signature: only the debug key"; fi
+        id: signature
+
+      - uses: actions/upload-artifact@v4
+        with: { name: roost-apk, path: out/Roost.apk, if-no-files-found: error }
+
+  # The screens: focus, logic, and a picture of every one of them
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the Firelight kit
+        run: git submodule update --init firelight_kit
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - name: Get Android 16's SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          ls "$ANDROID_HOME/platforms" | grep -qx android-36 || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1", cache-read-only: false }
+      # Android for the tests. Its server sometimes refuses the download, so it is kept from one run to the next.
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-4.13-sdk34 }
+
+      - name: Which tests
+        id: which
+        env: { MESSAGE: "${{ github.event.head_commit.message }}" }
+        run: |
+          only=$(printf '%s' "$MESSAGE" | grep -oP '\[only \K\w+(?=\])' | head -1 || true)
+          if [ -z "$only" ]; then echo "args=" >> "$GITHUB_OUTPUT"; echo "run=yes" >> "$GITHUB_OUTPUT"
+          elif [ -f "app/src/test/kotlin/app/hearth/roost/$only.kt" ]; then { echo "args=--tests *.$only"; echo "run=yes"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
+          else { echo "run=no"; echo "only=yes"; } >> "$GITHUB_OUTPUT"; fi
+
+      # --rerun: the tests really run each time, instead of coming out of Gradle's cache when only a text changed.
+      # A failed test fails the job. The steps after it still run, so the pictures are there to look at.
+      - name: Test the screens
+        if: steps.which.outputs.run == 'yes'
+        run: tools/patient.sh gradle :app:testDebugUnitTest --rerun ${{ steps.which.outputs.args }}
+
+      - name: Every test class has run
+        if: always() && steps.which.outputs.run == 'yes' && steps.which.outputs.only != 'yes'
+        run: python3 tools/tests-ran.py app/src/test/kotlin app/build/test-results/testDebugUnitTest
+
+      # A changed picture alone never fails the job: it is shown here, and looked at.
+      - name: Compare the pictures
+        if: always() && steps.which.outputs.only != 'yes'
+        continue-on-error: true
+        run: python3 tools/firelight-pictures.py compare app/build/screens docs/firelight-pictures | cut -c1-400
+
+      # The pictures in the log too, one line each: tools/firelight-pictures.py decode gets them back out
+      - name: The pictures in the log
+        if: always() && steps.which.outputs.run == 'yes'
+        run: for f in app/build/screens/*.png; do [ -f "$f" ] && echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done; true
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.which.outputs.run == 'yes'
+        with: { name: pictures, path: app/build/screens/*.png, if-no-files-found: warn }
+
+  # The lockscreen on a real Android 15 with root: the screen goes off and on, Home is pressed, root goes away
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the Firelight kit
+        run: git submodule update --init firelight_kit
+      - name: Which tests
+        id: which
+        env: { MESSAGE: "${{ github.event.head_commit.message }}" }
+        run: |
+          only=$(printf '%s' "$MESSAGE" | grep -oP '\[only \K\w+(?=\])' | head -1 || true)
+          if [ -z "$only" ]; then echo "run=yes" >> "$GITHUB_OUTPUT"
+          elif [ -f "app/src/androidTest/kotlin/app/hearth/roost/$only.kt" ]; then { echo "args=-Pandroid.testInstrumentationRunnerArguments.class=app.hearth.roost.$only"; echo "run=yes"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
+          else { echo "run=no"; echo "only=yes"; } >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-java@v5
+        if: steps.which.outputs.run == 'yes'
+        with: { distribution: temurin, java-version: "17" }
+      - name: Get Android 16's SDK, and let the emulator use the processor directly
+        if: steps.which.outputs.run == 'yes'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          ls "$ANDROID_HOME/platforms" | grep -qx android-36 || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.which.outputs.run == 'yes'
+        with: { gradle-version: "8.11.1", cache-read-only: false }
+      - name: Build the app and its tests
+        if: steps.which.outputs.run == 'yes'
+        run: tools/patient.sh gradle :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Test on Android
+        if: steps.which.outputs.run == 'yes'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          cores: 4
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: false
+          script: tools/on-android.sh ${{ steps.which.outputs.args }}
+      - name: Every test class has run
+        if: always() && steps.which.outputs.run == 'yes' && steps.which.outputs.only != 'yes'
+        run: python3 tools/tests-ran.py app/src/androidTest/kotlin app/build/outputs/androidTest-results/connected
+      - name: What went wrong
+        if: failure()
+        run: grep -rhA14 "<failure" app/build/outputs/androidTest-results/connected | cut -c1-600 | head -120 || true
+
+  # As in Wildfire: a pre-release with the APK and its checksum, for every new version with "rc". One that exists is never touched.
+  release:
+    needs: [app, pictures, device]
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'release-') && !contains(github.event.head_commit.message, '[only ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: roost-apk, path: rel }
+      - name: Create the pre-release for this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SIGNED: ${{ needs.app.outputs.signed }}
+        run: |
+          VERSION=$(grep -oP 'versionName = System.getenv\("VERSION_NAME"\) \?: "\K[^"]+' app/build.gradle.kts)
+          NAME=$(grep -oP '^val updateName = "\K[^"]*' app/build.gradle.kts || true)
+          TITLE="Roost $VERSION"; if [ -n "$NAME" ]; then TITLE="$TITLE \"$NAME\""; fi
+          echo "version $VERSION, title: $TITLE"
+          case "$GITHUB_REF_NAME:$VERSION" in
+            release-"$VERSION":*-rc[0-9]*) ;;
+            *) echo "::error::$GITHUB_REF_NAME only releases the test version it is named after, not $VERSION"; exit 1;;
+          esac
+          [ "$SIGNED" = yes ] || { echo "::error::Not signed with Roost's own key: nothing is released"; exit 1; }
+          if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "::notice::v$VERSION is there already and stays as it is"; exit 0; fi
+          cd rel && mv Roost.apk "Roost-$VERSION.apk" && sha256sum "Roost-$VERSION.apk" > "Roost-$VERSION.apk.sha256" && cd ..
+          # Notes: the section of CHANGELOG.md for this version, then what the files are
+          awk -v v="$VERSION" 'BEGIN{h="## " v} $0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md says nothing about $VERSION"; exit 1; }
+          {
+            echo
+            echo "---"
+            echo "Check the download against \`Roost-$VERSION.apk.sha256\`. Needs a rooted device with Android 12 or newer; made for Android 15 on the Retroid Pocket G2."
+            echo "Built from commit ${GITHUB_SHA::7}."
+          } >> notes.md
+          gh release create "v$VERSION" "rel/Roost-$VERSION.apk" "rel/Roost-$VERSION.apk.sha256" --target "$GITHUB_SHA" --prerelease --title "$TITLE" --notes-file notes.md
+          # what lies there now is what was built
+          mkdir back && gh release download "v$VERSION" --dir back && (cd back && sha256sum -c ./*.sha256) && echo "::notice::Released $TITLE"

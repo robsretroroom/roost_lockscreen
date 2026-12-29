@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Roost hands to Android's installer: the new version it downloaded, and nothing else. -->
+<paths>
+    <files-path name="updates" path="updates/" />
+</paths>

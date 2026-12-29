@@ -1,0 +1,37 @@
+package app.hearth.roost
+
+import app.hearth.roost.guard.GuardState
+import app.hearth.roost.guard.Place
+import app.hearth.roost.ui.*
+import org.junit.Test
+import org.robolectric.annotation.Config
+
+/** Pictures of the setup, the splash, the tour and all settings, in Dark, AMOLED and Light. */
+class ShotsPagesTest : Shots() {
+    private val themes = listOf("Dark" to "", "AMOLED" to "_amoled", "Light" to "_light")
+    private fun setup(name: String, theme: String, step: Int, ready: Boolean = true, worked: Boolean = false) { device.hearth = true; keeper.root = ready; device.over = ready; device.notes = ready; make { it.copy(theme = theme, setupDone = false, setupStep = step, confirmLetter = "A") }; app.link.take(hearth.copy(confirm = "")); app.start(); app.askRoot(true); if (worked) (app.screen as SetupScreen).press("try"); show { Root(app) }; settle(4000); shot(name) }
+    @Test fun setup1() = setup("setup1", "Dark", 0); @Test fun setup1Amoled() = setup("setup1_amoled", "AMOLED", 0); @Test fun setup1Light() = setup("setup1_light", "Light", 0)
+    @Test fun setup2Open() { keeper.root = false; setup("setup2_open", "Dark", 1, false) }
+    @Test fun setup2() = setup("setup2", "Dark", 1); @Test fun setup2Amoled() = setup("setup2_amoled", "AMOLED", 1); @Test fun setup2Light() = setup("setup2_light", "Light", 1)
+    @Test fun setup2Pin() { device.pin = true; setup("setup2_pin", "Dark", 1) }
+    @Test fun setup3() = setup("setup3", "Dark", 2); @Test fun setup3Amoled() = setup("setup3_amoled", "AMOLED", 2); @Test fun setup3Light() = setup("setup3_light", "Light", 2)
+    @Test fun setup4Try() = setup("setup4_try", "Dark", 3); @Test fun setup4Missing() = setup("setup4_missing", "Dark", 3, false)
+    @Test fun setup4() = setup("setup4", "Dark", 3, worked = true); @Test fun setup4Amoled() = setup("setup4_amoled", "AMOLED", 3, worked = true); @Test fun setup4Light() = setup("setup4_light", "Light", 3, worked = true)
+    @Test @Config(qualifiers = SQUARE) fun setup2Square() = setup("setup2_43", "Dark", 1)
+    @Test @Config(qualifiers = PHONE) fun setup3Phone() = setup("setup3_phone", "Dark", 2)
+
+    private fun splash(name: String, t: Float, theme: String = "Dark") { open({ it.copy(theme = theme) }, splash = t); shot(name) }
+    @Test fun splashAsleep() = splash("splash_14", 14f); @Test fun splashLight() = splash("splash_36", 36f); @Test fun splashCrow() = splash("splash_54", 54f); @Test fun splashAwake() = splash("splash_78", 78f); @Test fun splashAmoled() = splash("splash_78_amoled", 78f, "AMOLED"); @Test fun splashOnLight() = splash("splash_78_light", 78f, "Light")
+
+    private fun page(i: Int, name: String) { keeper.state = GuardState(on = true, before = "on"); device.hearth = true; if (i == 1) keeper.combination.save(List(5) { Place.UP }); make(); app.link.take(hearth); app.start(); app.askRoot(false); show { Root(app) }
+        for ((t, end) in themes) { on { a -> a.goHome(); a.change { it.copy(theme = t) }; if (i >= 0) a.open(SettingsPage(a, i)) }; shot(name + end) } }
+    @Test fun home() = page(-1, "settings"); @Test fun lockscreen() = page(0, "settings_lock"); @Test fun combination() = page(1, "settings_combination"); @Test fun hearthPage() = page(2, "settings_hearth"); @Test fun look() = page(3, "settings_look"); @Test fun controls() = page(4, "settings_controls"); @Test fun system() = page(5, "settings_system")
+    @Test fun systemEnd() { open(); on { it.open(SettingsPage(it, 5)) }; repeat(13) { press(Btn.DOWN) }; shot("settings_system_end") }
+    @Test fun turnedOff() { keeper.state = GuardState(why = "ROOT"); open(); on { it.open(SettingsPage(it, 0)) }; shot("settings_lock_off") }
+    @Test @Config(qualifiers = PHONE) fun homePhone() { open(); shot("settings_phone") }
+    @Test @Config(qualifiers = SQUARE) fun lockSquare() { open(); on { it.open(SettingsPage(it, 0)) }; shot("settings_lock_43") }
+    @Test fun licences() { open(); on { it.open(LicencesScreen(it, it.licences())) }; shot("licences") }
+    @Test fun tour() { open({ it.copy(tourDone = false) }); for (i in 1..5) { settle(500); shot("tour$i"); press(Btn.A) } }
+    @Test fun tourLight() { open({ it.copy(tourDone = false, theme = "Light") }); press(Btn.A); shot("tour2_light") }
+    @Test fun windows() { open(); on { it.show(it.pinQuestion()) }; shot("window_pin"); on { it.closeAll(); it.show(CombinationWindow(it, CombinationWindow.Job.SET)); repeat(5) { _ -> it.entering!!(Place.UP) } }; shot("window_combination"); on { it.entering!!(null) }; shot("window_combination_again"); on { it.entering = null; it.closeAll(); it.show(ChangesWindow(it, it.changesText()!!)) }; shot("window_changes"); on { it.closeAll(); it.show(CrashScreen(it, "x")) }; shot("window_crash") }
+}

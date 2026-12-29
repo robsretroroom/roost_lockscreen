@@ -1,0 +1,86 @@
+package app.hearth.roost
+
+import android.content.Context
+import android.content.Intent
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.hearth.roost.guard.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.BeforeClass
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+
+/**
+ * Roost on a real Android 15, with real root: the emulator's own su takes Magisk's place, everything else is as on the handheld. The screen really
+ * goes off and on, the buttons are real key events, and Android itself says what is in front and what is blocked.
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class DeviceTest {
+    companion object {
+        private val ins get() = InstrumentationRegistry.getInstrumentation()
+        /** A command as Android's shell, or as root, with whatever it says. */
+        fun sh(script: String, root: Boolean = true): Out {
+            val p = ins.uiAutomation.executeShellCommandRwe(if (root) "su 0 sh" else "sh")
+            ParcelFileDescriptor.AutoCloseOutputStream(p[1]).use { it.write("{\n$script\n} < /dev/null\nr=\$?\necho\necho roost-end \$r\n".toByteArray()) }
+            ParcelFileDescriptor.AutoCloseInputStream(p[2]).use { e -> val t = ParcelFileDescriptor.AutoCloseInputStream(p[0]).use { it.readBytes().decodeToString() }; val err = e.readBytes().decodeToString(); val i = t.lastIndexOf("roost-end "); if (i < 0) return Out(-1, "$t$err"); return Out(t.substring(i + 10).trim().toInt(), t.substring(0, i).trimEnd()) }
+        }
+        @BeforeClass @JvmStatic fun before() { RoostApp.given = shell; sh("appops set ${ins.targetContext.packageName} SYSTEM_ALERT_WINDOW allow; pm grant ${ins.targetContext.packageName} android.permission.POST_NOTIFICATIONS; settings put system screen_off_timeout 600000; locksettings set-disabled false") }
+        /** While false there is no root, as after it was taken away in Magisk. */
+        @Volatile var root = true
+        val shell = Shell { cmd, _ -> if (root) sh(cmd) else null }
+    }
+    private val ctx: Context get() = ins.targetContext; private val app get() = ctx.applicationContext as RoostApp
+    private fun until(what: String, ms: Long = 10_000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (SystemClock.uptimeMillis() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError("still waiting: $what\nfront: ${front()}\nlog:\n${app.log.text()}") }
+    private fun front(): String? = Root(shell2).openApp()
+    private val shell2 = Shell { cmd, _ -> sh(cmd) }
+    private fun lockFront() = sh("dumpsys window displays | grep mFocusedApp=").text.contains("LockActivity")
+    private fun flags() = sh("dumpsys statusbar | grep -iE 'disable|what1'").text
+    private fun blocked() = sh("dumpsys statusbar").text.lines().any { "com.android.shell" in it && Regex("(what1|disable1)=0x0*[1-9a-f]").containsMatchIn(it) }
+    private fun power(on: Boolean) { sh("input keyevent ${if (on) "KEYCODE_WAKEUP" else "KEYCODE_SLEEP"}") }
+    private fun key(code: Int, ms: Long) { val t = SystemClock.uptimeMillis(); fun e(a: Int, r: Int = 0) = ins.uiAutomation.injectInputEvent(KeyEvent(t, SystemClock.uptimeMillis(), a, code, r, 0, 0, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_GAMEPAD), true)
+        e(0); Thread.sleep(ms); e(1) }
+    private fun hold(code: Int = KeyEvent.KEYCODE_BUTTON_A) = key(code, 1400)
+    /** Another app stands for the game. */
+    private fun openOther() { sh("am start -W -a android.settings.SETTINGS"); until("the other app is open") { front() == "com.android.settings" } }
+    private fun turn(on: Boolean): Any? { var r: Any? = "none"; val l = java.util.concurrent.CountDownLatch(1); if (on) app.locker.on { r = it; l.countDown() } else app.locker.off { l.countDown() }; assertTrue(l.await(30, java.util.concurrent.TimeUnit.SECONDS)); return r }
+    private fun service() = sh("dumpsys activity services ${ctx.packageName}").text.contains("LockService")
+
+    @Before fun ready() { root = true; power(true); sh("wm dismiss-keyguard"); app.combination.remove(); sh("cmd statusbar send-disable-flag none"); app.app.change { it.copy(setupDone = true, tourDone = true, wrong = 0) } }
+    @After fun after() { root = true; app.combination.remove(); turn(false); power(true); sh("cmd statusbar send-disable-flag none") }
+
+    @Test fun a_theCommandsAreThere() { assertEquals(Out(0, "").code, sh(Root.CHECK).code); val r = app.guard.root; assertTrue(r.check()); assertEquals(false, r.lockDisabled()); assertTrue(r.setLockDisabled(true)); assertEquals(true, r.lockDisabled()); assertTrue(r.setLockDisabled(false)); openOther(); assertEquals("com.android.settings", r.openApp())
+        assertFalse("nothing is blocked yet: ${flags()}", blocked()); assertEquals(0, sh(Watcher.BLOCK).code); assertTrue("Android blocks: ${flags()}", blocked()); assertEquals(0, sh(Watcher.FREE).code); assertFalse("and frees: ${flags()}", blocked()) }
+
+    @Test fun b_offAndOnAndBackWhereItWas() { openOther(); assertNull(turn(true)); assertEquals(true, app.guard.root.lockDisabled()); until("it listens") { service() }
+        repeat(3) { power(false); until("the lockscreen is up") { lockFront() }; power(true); until("and drawn") { app.locker.session?.drawn == true }; assertEquals("com.android.settings", app.locker.session!!.open); assertFalse(blocked()); hold(); until("back exactly where it was") { front() == "com.android.settings" }; assertNull(app.locker.session) }
+        Thread.sleep(6000); assertTrue("five seconds later it is still on", app.guard.state.on); turn(false); assertEquals(false, app.guard.root.lockDisabled()); power(false); Thread.sleep(1500); power(true); Thread.sleep(1500); assertFalse("off is off", lockFront()) }
+
+    @Test fun c_homeIsAWayOutWithoutACombination() { openOther(); turn(true); power(false); until("up") { lockFront() }; power(true); until("drawn") { app.locker.session?.drawn == true }; sh("input keyevent KEYCODE_HOME"); until("home") { app.locker.session == null && !lockFront() }; assertFalse(blocked()) }
+
+    @Test fun d_withACombination() { val mine = listOf(Place.UP, Place.EAST, Place.L1, Place.SOUTH); app.combination.save(mine); openOther(); turn(true); power(false); until("up") { lockFront() }; until("blocked") { blocked() }; power(true); until("drawn") { app.locker.session?.drawn == true }
+        repeat(2) { sh("input keyevent KEYCODE_HOME"); until("Home brings nobody past it") { lockFront() && app.locker.session?.activity?.front == true } }; sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }
+        hold(); Thread.sleep(200); assertEquals(LockModel.Phase.COMBINATION, app.locker.session!!.model.phase); fun tap(vararg c: Int) = c.forEach { key(it, 60); Thread.sleep(60) }
+        tap(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP); until("a wrong one clears itself") { app.locker.session!!.model.wrong == 1 && app.locker.session!!.model.entered == 0 }; assertTrue(blocked())
+        tap(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_A); until("open") { app.locker.session == null && !lockFront() }; until("free", 3000) { !blocked() }
+        // and once more, straight after
+        power(false); until("up again") { lockFront() }; until("blocked again") { blocked() }; turn(false); until("turning off frees") { !blocked() }; assertEquals(false, app.guard.root.lockDisabled()) }
+
+    /** The watcher runs on its own and looks after a process that isn't Roost's: when that one is gone, or falls silent, Android is free again. */
+    @Test fun e_theWatcherOnAndroid() { val d = "/data/local/tmp/roost-test"; sh("rm -rf $d; mkdir -p $d; sleep 600 > /dev/null 2>&1 & echo \$! > $d.pid"); val pid = sh("cat $d.pid").text.trim().toInt(); sh("echo '7 1' > $d/beat; : > $d/pulse; : > $d/freed"); assertTrue(app.guard.root.watch(d, pid, 7)); until("blocked") { blocked() }; sh("kill -9 $pid"); until("free when it is gone", 5000) { !blocked() }; assertEquals("7 gone", sh("cat $d/freed").text.trim())
+        sh("sleep 600 > /dev/null 2>&1 & echo \$! > $d.pid"); sh("echo '8 1' > $d/beat; : > $d/freed"); assertTrue(app.guard.root.watch(d, sh("cat $d.pid").text.trim().toInt(), 8)); until("blocked") { blocked() }; until("free when it hangs", 12_000) { !blocked() }; assertEquals("8 hanging", sh("cat $d/freed").text.trim()); sh("kill \$(cat $d.pid); rm -rf $d $d.pid") }
+
+    @Test fun f_rootIsGone() { openOther(); turn(true); root = false; power(false); until("it turns itself off", 15_000) { !app.guard.state.on }; power(true); Thread.sleep(1500); assertFalse(lockFront()); assertTrue("Android's lockscreen is still owed", app.guard.state.owed); root = true; val l = java.util.concurrent.CountDownLatch(1); app.locker.root(false) { l.countDown() }; l.await(20, java.util.concurrent.TimeUnit.SECONDS); assertFalse(app.guard.state.owed); assertEquals(false, app.guard.root.lockDisabled()) }
+
+    @Test fun g_aPinIsLeftAlone() { sh("locksettings set-pin 1234", root = true); try { until("the PIN is set") { app.device.hasPin() }; assertEquals(Refusal.PIN, turn(true)); assertFalse(app.guard.state.on) } finally { sh("locksettings clear --old 1234") }; until("the PIN is gone") { !app.device.hasPin() } }
+
+    @Test fun h_theSettingsOpen() { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); until("Roost's own page") { front() == ctx.packageName }; Thread.sleep(1500); assertEquals(ctx.packageName, front()) }
+}

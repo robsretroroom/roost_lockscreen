@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="start_bg">#140B08</color>
+    <color name="start_mark">#FFF6EC</color>
+    <color name="start_mark_dim">#D9BBA2</color>
+</resources>

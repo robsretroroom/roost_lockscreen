@@ -1,0 +1,142 @@
+package app.hearth.roost
+
+import android.app.ActivityOptions
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.View
+import android.view.WindowManager
+import app.hearth.roost.firelight.fireGlow
+import app.hearth.roost.guard.*
+
+/**
+ * Brings the lockscreen up when the screen goes off, keeps it in front while a combination is asked for, and takes it away. All of it runs
+ * on the main thread, except what asks for root. A clock of its own checks that the lockscreen was drawn: it runs on when the main thread hangs.
+ */
+class Locker(private val app: RoostApp) : Keeper {
+    /** One time the lockscreen is up, from the screen going off to unlocking. */
+    inner class Session(val trial: Boolean, val open: String?, val unlocked: () -> Unit) {
+        lateinit var model: LockModel
+        /** Without a combination nothing is ever blocked, and Home leaves. A trial never blocks anything either. */
+        val firm = !trial && app.combination.set
+        @Volatile var drawn = false; @Volatile var over = false
+        var activity: LockActivity? = null
+    }
+    var session: Session? = null; private set
+    private val power = app.getSystemService(PowerManager::class.java)
+    private val awake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "roost:lock").apply { setReferenceCounted(false) }
+    private val clock by lazy { Handler(HandlerThread("RoostClock").apply { start() }.looper) }
+    private var game: Game? = null; private var glows: Pair<Bitmap, Bitmap>? = null; private var dark = true
+    private val windows = app.getSystemService(WindowManager::class.java); private var cover: View? = null
+
+    // ---- the screen ----
+
+    fun screenOff() {
+        awake.acquire(15_000)
+        val s = session
+        // still locked from before: begin again, with the same game behind it
+        if (s != null && !s.trial && !s.over) { begin(false, s.open, {}); s.activity?.shows(); return }
+        s?.let { end(it) }
+        cover()
+        app.worker.execute {
+            if (!app.guard.beforeLock()) { app.main.post { uncover() }; return@execute }
+            val open = app.guard.root.openApp(); if (open == null) app.log.add("Can’t tell which app is open")
+            app.main.post { begin(false, open, {}); up() }
+        }
+    }
+    fun screenOn() { session?.takeIf { !it.trial && !it.over }?.let { it.model.woke(); check(it) } }
+
+    private fun begin(trial: Boolean, open: String?, unlocked: () -> Unit) {
+        val old = session; val s = Session(trial, open, unlocked); old?.let { s.activity = it.activity; s.drawn = it.drawn; it.over = true }
+        val st = app.app.s; val g = game.takeIf { st.lastGame }
+        s.model = LockModel(world(s), app.combination, g, g?.let(::glow), LastGame.why(g, open, st.lastGame) == null, st.wrong, st.forgottenLeft); session = s
+        if (s.firm) app.worker.execute { if (!s.over) { app.guard.blocker.block(); app.main.post { if (session === s && !s.over) beat(s) else if (session?.firm != true) free() } } }
+        app.log.add(if (trial) "Trying the lockscreen" else "Locked")
+    }
+    private fun intent() = Intent(app, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+    private fun up() {
+        val s = session ?: return
+        runCatching { app.startActivity(intent()) }
+        // Android may refuse an app that isn't in front; root may always
+        app.main.postDelayed({ if (session === s && !s.over && s.activity == null) app.worker.execute { if (!s.over && s.activity == null) app.guard.root.toFront(app.packageName) } }, 700)
+        if (power.isInteractive) check(s)
+    }
+    /** Five seconds with the screen on, and it has to be drawn. */
+    private fun check(s: Session) { clock.postDelayed({ if (!s.over && !s.drawn && power.isInteractive) { s.over = true; app.guard.turnOff(Off.NOT_DRAWN); app.main.post { end(s) } } }, DRAWN_MS) }
+    fun drawn(a: LockActivity) { session?.takeIf { it.activity === a }?.drawn = true; uncover() }
+
+    /** A sign of life for the watcher, twice a second, and a look whether it is still there. */
+    private fun beat(s: Session) {
+        if (session !== s || s.over || !app.guard.blocker.blocked) return
+        app.guard.blocker.beat(); n++
+        if (n % 2 == 0) app.worker.execute { val why = app.guard.blocker.look(); if (why != null) app.main.post { if (!s.over) { app.log.add("Unlocked, because nothing is blocked any more: $why"); end(s) } } }
+        app.main.postDelayed({ beat(s) }, 500)
+    }
+    private var n = 0
+    private fun free() = app.worker.execute { app.guard.blocker.free() }
+
+    // ---- the lockscreen's window ----
+
+    fun came(a: LockActivity): Session? { val s = session?.takeIf { !it.over } ?: return null; s.activity = a; return s }
+    fun gone(a: LockActivity) { session?.takeIf { it.activity === a }?.let { it.activity = null } }
+    /** Something else is in front, with the screen on. */
+    fun covered(a: LockActivity) {
+        val s = session?.takeIf { it.activity === a && !it.over } ?: return
+        if (s.model.covered()) { end(s); return }
+        if (!power.isInteractive) return
+        // Home without a combination: that is a way out like any other
+        if (!s.firm) { app.log.add("Left with Home"); end(s); return }
+        app.log.add("Back to the front"); runCatching { app.startActivity(intent()) }
+        app.main.postDelayed({ if (session === s && !s.over && s.activity?.front != true && power.isInteractive) app.worker.execute { if (!s.over) app.guard.root.toFront(app.packageName) } }, 400)
+    }
+    private fun end(s: Session) { s.over = true; if (session === s) session = null; if (s.firm) free(); uncover(); s.activity?.leave(); s.activity = null; if (!s.trial) readGame() }
+
+    private fun world(s: Session) = object : LockWorld {
+        override fun uptime() = SystemClock.uptimeMillis()
+        override fun check(entered: List<Place>, answer: (Boolean) -> Unit) { app.app.work({ app.combination.right(entered) }, answer) }
+        override fun unlocked() { if (s.firm) free(); app.log.add("Unlocked"); s.unlocked() }
+        override fun leave() = end(s)
+        override fun play(game: Game): Boolean = runCatching {
+            val o = ActivityOptions.makeBasic(); if (Build.VERSION.SDK_INT >= 34) o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            game.start!!.send(s.activity ?: app, 0, null, null, null, null, o.toBundle()); app.log.add("Asked Hearth to start the game"); true
+        }.getOrElse { app.log.add("Hearth couldn’t be asked: ${it.javaClass.simpleName}"); false }
+        override fun removeCombination() { app.log.add("Forgotten: the combination is removed"); app.app.work({ app.combination.remove() }) { app.app.combinationChanged() }; Notes.tell(app, "Your button combination is removed", "Ten minutes went by after five wrong tries. You can set a new one in Roost.") }
+        override fun keep(wrong: Int, left: Long) = app.app.change { it.copy(wrong = wrong, forgottenLeft = left) }
+        override fun select() = app.app.sounds.select(); override fun launch() = app.app.sounds.launch(); override fun message() = app.app.sounds.message()
+    }
+
+    // ---- the last game ----
+
+    fun readGame() { app.app.work({ LastGame.ask(app) }) { g -> game = g } }
+    private fun glow(g: Game): Bitmap? { val art = g.art ?: g.cover ?: return null; val d = app.app.pal.isDark; glows?.let { (a, b) -> if (a === art && dark == d) return b }; return runCatching { fireGlow(art, d) }.getOrNull()?.also { glows = art to it; dark = d } }
+
+    // ---- nothing may flash ----
+
+    /** A plain sheet in the lockscreen's own colour, while the screen is off, until the lockscreen is drawn: the game never flashes up before it. It takes no press. */
+    private fun cover() {
+        if (cover != null) return
+        val v = View(app).apply { setBackgroundColor(android.graphics.Color.rgb((app.app.pal.bg.red * 255).toInt(), (app.app.pal.bg.green * 255).toInt(), (app.app.pal.bg.blue * 255).toInt())) }
+        val p = WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE)
+        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        if (runCatching { windows.addView(v, p) }.isSuccess) cover = v
+    }
+    private fun uncover() { val v = cover ?: return; cover = null; runCatching { windows.removeViewImmediate(v) } }
+
+    // ---- for the settings ----
+
+    override val combination get() = app.combination
+    override val state get() = app.guard.state
+    override var changed: () -> Unit = {}
+    fun guardChanged() { changed(); if (!app.guard.state.on) session?.takeIf { !it.trial }?.let { end(it) } }
+    override fun on(then: (Refusal?) -> Unit) = app.worker.execute { val no = app.guard.turnOn(); app.main.post { then(no) } }
+    override fun off(then: () -> Unit) = app.worker.execute { app.guard.turnOff(Off.USER); app.main.post { then() } }
+    override fun root(ask: Boolean, then: (Boolean) -> Unit) = app.worker.execute { val r = app.guard.root.check(ask); if (r) app.guard.atStart(); app.main.post { then(r) } }
+    override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, app.packageName, unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }
+    override fun log() = app.log.text()
+    companion object { const val DRAWN_MS = 5000L }
+}

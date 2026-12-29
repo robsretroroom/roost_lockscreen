@@ -1,0 +1,187 @@
+package app.hearth.roost.ui
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import app.hearth.roost.BuildConfig
+import app.hearth.roost.Device
+import app.hearth.roost.Keeper
+import app.hearth.roost.Settings
+import app.hearth.roost.Store
+import app.hearth.roost.firelight.*
+import app.hearth.roost.guard.Off
+import app.hearth.roost.guard.Place
+import app.hearth.roost.guard.Refusal
+import app.hearth.roost.ui.roost.RoostSplashSound
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** What Android allows Roost right now. [root] is null until it was asked for. */
+data class Grants(val root: Boolean?, val overlay: Boolean, val notes: Boolean, val install: Boolean, val pin: Boolean) { val ready get() = root == true && overlay && !pin }
+
+/** One message at the bottom. [ok]: a lit ember, a coal, or neither. */
+data class Note(val text: String, val ok: Boolean?)
+
+val LocalApp = staticCompositionLocalOf<App> { error("no app") }
+
+/** Everything Roost's own screens know: its settings, its pages and what it is doing. The lockscreen takes its look from here too. */
+@Stable
+class App(val device: Device, private val store: Store, dir: File, val keeper: Keeper, val io: CoroutineDispatcher = Dispatchers.IO, val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), val sounds: Sounds = Sounds()) {
+    var s by mutableStateOf(store.load())
+        private set
+    /** The screens, the one that shows last; and what lies over it: dialogs and the tour. */
+    val stack = mutableStateListOf<Layer>()
+    val overlays = mutableStateListOf<Layer>()
+    val top: Layer? get() = overlays.lastOrNull() ?: stack.lastOrNull()
+    val screen: Layer? get() = stack.lastOrNull()
+
+    var note by mutableStateOf<Note?>(null); private set
+    var splash by mutableStateOf(false)
+    var afterSplash: (() -> Unit)? = null
+    fun endSplash() { if (!splash) return; splash = false; sounds.stopSplash(); val f = afterSplash; afterSplash = null; f?.invoke() }
+    var grants by mutableStateOf(look(null)); private set
+    private fun look(root: Boolean?) = Grants(root, device.hasOverlay(), device.hasNotifications(), device.hasInstall(), device.hasPin())
+    /** Roost's lockscreen, and why it is off when it turned itself off. */
+    var guard by mutableStateOf(keeper.state); private set
+    /** Goes up when the combination was set or removed. */
+    var combined by mutableIntStateOf(0); private set
+    fun combinationChanged() { combined++; change { it.copy(wrong = 0, forgottenLeft = app.hearth.roost.LockModel.FORGOTTEN_MS) } }
+    val hasCombination: Boolean get() { combined; return keeper.combination.set }
+
+    /** Roost is on screen again: something may have changed while it was away. */
+    fun back() { grants = look(grants.root); guard = keeper.state; if (grants.root != null || s.setupDone) askRoot(false); (screen as? SetupScreen)?.look(); updates.clear(); if (s.setupDone) { tourWhenNew(); updates.automatic() }; top?.settle() }
+    fun askRoot(ask: Boolean, then: (Boolean) -> Unit = {}) = keeper.root(ask) { r -> grants = look(r); (screen as? SetupScreen)?.look(); top?.settle(); then(r) }
+
+    var narrow by mutableStateOf(false); var upright by mutableStateOf(false)
+    /** The last thing used was a finger. */
+    var touched by mutableStateOf(false)
+    /** While the confirm button is learned, the next press goes here: true for the button Android calls B. */
+    var learning by mutableStateOf<((Boolean) -> Unit)?>(null)
+    /** While a combination is entered every button goes here by its place; null stands for Start, which finishes. */
+    var entering by mutableStateOf<((Place?) -> Unit)?>(null)
+    var systemDark by mutableStateOf(true)
+    var stillAndroid by mutableStateOf(false)
+    val animate get() = s.animations && !stillAndroid
+    val controller get() = fireControllerInUse(FireControllerMode.entries[s.controller.coerceIn(0, 2)])
+    val showsHints get() = !narrow || controller
+
+    val link = HearthLink(this)
+    val updates = Updates(this, File(dir, "updates"))
+
+    // one after the other: the newest settings are the ones that stay
+    private val saving = Mutex()
+    fun change(f: (Settings) -> Settings) { val n = f(s); if (n != s) { s = n; scope.launch { saving.withLock { withContext(io) { store.save(s) } } } } }
+    fun <T> work(block: () -> T, then: (T) -> Unit): Job = scope.launch { val r = withContext(io) { block() }; then(r) }
+    fun later(ms: Long, f: () -> Unit) = scope.launch { delay(ms); f() }
+
+    // ---- look ----
+
+    val following get() = s.matchHearth && s.hearthTheme.isNotEmpty() && link.there
+    val pal: FirePal by derivedStateOf {
+        val mode = if (following) fireModeOf(s.hearthTheme, systemDark) else when (s.theme) { "Light" -> FireMode.Light; "AMOLED" -> FireMode.Amoled; "Follow system" -> if (systemDark) FireMode.Dark else FireMode.Light; else -> FireMode.Dark }
+        firePal(mode, Accents.colors[accent])
+    }
+    val accent: Int get() = if (following) Accents.names.indexOf(s.hearthAccent).coerceAtLeast(0) else s.accent.coerceIn(0, Accents.colors.lastIndex)
+    val hearthSetsButtons get() = s.hearthButtons && s.hearthConfirm.isNotEmpty() && link.there
+    val letters: FireLetters get() {
+        val b = if (hearthSetsButtons) s.hearthConfirm == "right" else s.confirmIsB
+        val l = if (hearthSetsButtons && s.hearthLetter.isNotEmpty()) s.hearthLetter else s.confirmLetter
+        return if (l.isEmpty()) FireLetters(b) else FireLetters.from(b, l)
+    }
+    /** The letter to show for a button. */
+    fun letter(b: Btn): String { val l = letters; return when (b) { Btn.A -> l.confirm; Btn.B -> l.back; Btn.X -> l.printed(if (l.confirmIsB) "Y" else "X"); Btn.Y -> l.printed(if (l.confirmIsB) "X" else "Y"); Btn.START -> "Start"; Btn.SELECT -> "Select"; else -> b.name } }
+    /** What a button of the controller does, by its place. */
+    fun role(p: Place): Btn { val f = letters.confirmIsB; return when (p) { Place.SOUTH -> if (f) Btn.B else Btn.A; Place.EAST -> if (f) Btn.A else Btn.B; Place.WEST -> if (f) Btn.Y else Btn.X; Place.NORTH -> if (f) Btn.X else Btn.Y
+        Place.UP -> Btn.UP; Place.DOWN -> Btn.DOWN; Place.LEFT -> Btn.LEFT; Place.RIGHT -> Btn.RIGHT; Place.L1 -> Btn.L1; Place.R1 -> Btn.R1; Place.L2 -> Btn.L2; Place.R2 -> Btn.R2 } }
+
+    // ---- screens ----
+
+    fun open(l: Layer) { stack += l; l.settle() }
+    fun show(l: Layer) { overlays += l; l.settle() }
+    fun close(l: Layer) { overlays.remove(l); if (stack.size > 1) stack.remove(l); top?.settle() }
+    fun closeAll() { overlays.clear(); top?.settle() }
+    fun goHome() { overlays.clear(); while (stack.size > 1) stack.removeAt(stack.lastIndex); top?.settle() }
+
+    fun say(text: String, ok: Boolean? = true) { val n = Note(text, ok); note = n; if (ok != null) sounds.message(); later(if (text.length > 60) 5000 else FireMessageSpec.SHOW_MS) { if (note === n) note = null } }
+
+    // ---- buttons ----
+
+    /** One press of [b]: what it does, and the one sound for it. */
+    private var atEdge = false
+    fun press(b: Btn, again: Boolean = false) {
+        touched = false
+        if (splash) { if (!again) endSplash(); return }
+        val t = top ?: return
+        if (b.isDir) { if (t.move(b)) { sounds.move(); if (s.vibration) device.vibrate(); atEdge = false } else { if (!again || !atEdge) sounds.edge(); atEdge = true }; return }
+        if (again) return
+        sounds.once {
+            when (b) {
+                Btn.A -> { t.settle(); sounds.select(); t.press(t.focus.at) }
+                Btn.B -> { sounds.back(); t.back() }
+                else -> if (t.button(b)) { if (b == Btn.L1 || b == Btn.R1) sounds.tab() else sounds.select() }
+            }
+            top?.settle()
+        }
+    }
+    /** A finger did something: the same answer as from the controller. */
+    fun touch(f: () -> Unit) { touched = true; sounds.once { sounds.select(); f(); top?.settle() } }
+
+    // ---- the lockscreen ----
+
+    init { keeper.changed = { guard = keeper.state } }
+    /** Turns Roost on or off, and says what is in the way. */
+    fun turn(on: Boolean, then: (Boolean) -> Unit = {}) {
+        if (!on) { keeper.off { guard = keeper.state; if (guard.owed) say("Android’s lockscreen isn’t back: there is no root", false) else say("Roost is off. Android’s lockscreen is back as it was"); then(true) }; return }
+        keeper.on { no -> guard = keeper.state; grants = look(if (no == Refusal.ROOT) false else if (no == null) true else grants.root)
+            when (no) { null -> say("Roost is on"); Refusal.PIN -> show(pinQuestion()); Refusal.ROOT -> say("Roost needs root access. Allow it in Magisk", false); Refusal.OVERLAY -> say("Allow “Display over other apps” first", false); Refusal.LOCK -> say("Android didn’t let its lockscreen be turned off", false) }
+            then(no == null) }
+    }
+    /** Why it is off, when it turned itself off. */
+    val whyOff: String? get() = Off.entries.firstOrNull { it.name == guard.why }?.words?.takeIf { it.isNotEmpty() && !guard.on }
+    fun pinQuestion() = Question(this, "Android has a PIN", "Roost leaves a PIN, pattern or password alone and stays off while there is one. Remove it in Android’s settings if you want Roost instead.", listOf(Act("Not now"), Act("Open Android’s settings", main = true) { device.openSecurity() }))
+    fun tryIt(then: () -> Unit = {}) { if (!grants.overlay) { say("Allow “Display over other apps” first", false); return }; keeper.tryNow { guard = keeper.state; then() } }
+
+    fun start() { if (stack.isEmpty()) { stack += SettingsHome(this); if (!s.setupDone) open(SetupScreen(this)) }; if (s.setupDone) { tourWhenNew(); updates.automatic() } }
+
+    val version: String get() = BuildConfig.VERSION_NAME.removeSuffix("-debug")
+}
+
+/** The twelve accents every app of the family has, in the family's order. */
+object Accents {
+    val names = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey", "Flare")
+    val colors = listOf(0xFFFFB454, 0xFF7CE0C3, 0xFF6AA9FF, 0xFFA58BFF, 0xFFFF7EB6, 0xFFFF6B6B, 0xFFFFA24D, 0xFFF2D14B, 0xFFA6E05A, 0xFF4DD6E8, 0xFFC8CDD6, 0xFFFF7A1F).map { androidx.compose.ui.graphics.Color(it) }
+    /** What the heading over the colours says about colour [i]. */
+    fun words(i: Int) = if (i == names.lastIndex) "Flare, with grey surfaces" else names[i]
+}
+
+/** One press, one sound: the one that says most. */
+open class Sounds {
+    private var best: FireSound? = null; private var inside = false
+    protected open fun out(x: FireSound) = FireSounds.play(x)
+    private fun weight(x: FireSound) = when (x) { FireSound.Select -> 1; FireSound.Back -> 2; FireSound.Tab -> 3; else -> 5 }
+    private fun ask(x: FireSound) { val b = best; if (!inside) out(x) else if (b == null || weight(x) >= weight(b)) best = x }
+    fun once(f: () -> Unit) { if (inside) { f(); return }; inside = true; best = null; try { f() } finally { inside = false; best?.let(::out); best = null } }
+    fun move() = out(FireSound.Move)
+    fun edge() = out(FireSound.Edge)
+    fun select() = ask(FireSound.Select)
+    fun back() = ask(FireSound.Back)
+    fun tab() = ask(FireSound.Tab)
+    fun launch() = out(FireSound.Launch)
+    fun message() { if (inside) ask(FireSound.Notify) else out(FireSound.Notify) }
+    open fun splash() = RoostSplashSound.play()
+    open fun stopSplash() = RoostSplashSound.stop()
+}

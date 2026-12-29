@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Roost" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowSplashScreenBackground">@color/bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_start_dark</item>
+    </style>
+
+    <!-- Android's start screen for the other themes. Roost picks one for its next start; Dark is Theme.Roost itself. -->
+    <style name="Theme.Roost.StartAmoled">
+        <item name="android:windowSplashScreenBackground">#000000</item>
+    </style>
+    <style name="Theme.Roost.StartLight">
+        <item name="android:windowSplashScreenBackground">#F4EBE1</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_start_light</item>
+    </style>
+    <style name="Theme.Roost.StartFollow">
+        <item name="android:windowSplashScreenBackground">@color/start_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_start_follow</item>
+    </style>
+
+    <!-- The lockscreen: no start screen and no movement of Android's, so it is simply there -->
+    <style name="Theme.Roost.Lock">
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

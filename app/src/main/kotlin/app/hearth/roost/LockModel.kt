@@ -1,0 +1,132 @@
+package app.hearth.roost
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.hearth.roost.guard.Combination
+import app.hearth.roost.guard.Place
+import app.hearth.roost.ui.Btn
+
+/** What the lockscreen asks of the world around it. */
+interface LockWorld {
+    /** The time since the device started, without its sleep: the one Android stamps on every press. */
+    fun uptime(): Long
+    /** Compares a combination, away from the screen, and answers. */
+    fun check(entered: List<Place>, answer: (Boolean) -> Unit)
+    /** Unlocked: whatever is blocked is free from now on. */
+    fun unlocked()
+    /** Away with the lockscreen: what was open is there again. */
+    fun leave()
+    /** Asks Hearth to start the game. False: it couldn't even be asked. */
+    fun play(game: Game): Boolean
+    fun removeCombination()
+    /** Wrong tries and what is left of the ten minutes, kept so that a new start doesn't forget them. */
+    fun keep(wrong: Int, left: Long)
+    fun select(); fun launch(); fun message()
+}
+
+/**
+ * The lockscreen, without its picture: what is held, how far, and what happens then. Everything here is on the main thread. [canPlay] is false
+ * when X must not start anything, see [LastGame.why].
+ */
+@Stable
+class LockModel(private val world: LockWorld, private val combination: Combination, val game: Game?, val glow: Bitmap?, val canPlay: Boolean, wrong: Int = 0, left: Long = FORGOTTEN_MS) {
+    enum class Phase { REST, COMBINATION, STARTING, DONE }
+    var phase by mutableStateOf(Phase.REST); private set
+    /** Which button is being held, or was the last one, by what it does: A, X or B. */
+    var which by mutableStateOf(Btn.A); private set
+    /** How far, from 0 to 1. */
+    var share by mutableFloatStateOf(0f); private set
+    var entered by mutableIntStateOf(0); private set
+    val length get() = combination.length
+    var note by mutableStateOf<String?>(null); private set
+    var wrong by mutableIntStateOf(wrong); private set
+    var left by mutableLongStateOf(left); private set
+    val forgotten get() = combination.set && wrong >= TRIES
+    /** Something still moves: the screen asks for the next step. */
+    val moving get() = holding || share > 0f && phase != Phase.DONE && phase != Phase.STARTING
+
+    private val presses = ArrayList<Place>(); private var checking = false
+    // the screen watches it: a hold begins at nought, and only this says that something moves
+    private var holding by mutableStateOf(false); private var by: Any? = null
+    /** Buttons and fingers that are down and began here. */
+    private val down = LinkedHashSet<Any>()
+    /** A short B is a press of the combination, a long one starts over: it is only decided when it comes up. */
+    private var waiting: Place? = null
+    private var since = world.uptime(); private var goal = Btn.A; private var sentAt = -1L; private var doneAt = -1L
+
+    /** The device woke, or the lockscreen came to the front: a button that is already down doesn't count. */
+    fun woke() { since = world.uptime(); if (phase == Phase.REST || phase == Phase.COMBINATION) rest() }
+    private fun rest() { phase = Phase.REST; clear(); share = 0f; let(); down.clear(); note = null }
+    private fun clear() { presses.clear(); entered = 0; waiting = null }
+    private fun let() { holding = false; by = null }
+
+    /** [id] is the button's place, or a finger. [btn]: what it does here. [at]: when it went down, in [LockWorld.uptime]. */
+    fun press(id: Any, btn: Btn?, at: Long) {
+        if (at < since || id in down) return
+        down += id
+        when (phase) {
+            Phase.REST -> if (btn == Btn.A || btn == Btn.X && canPlay) begin(id, btn)
+            Phase.COMBINATION -> { if (checking) return
+                if (btn == Btn.B) { waiting = id as? Place; begin(id, btn) }
+                else { waiting?.let { waiting = null; let(); add(it) }; if (!checking && phase == Phase.COMBINATION) (id as? Place)?.let(::add) } }
+            else -> {}
+        }
+    }
+    private fun begin(id: Any, btn: Btn) { if (which != btn) share = 0f; which = btn; by = id; holding = true; note = null }
+    fun release(id: Any) {
+        if (!down.remove(id)) return
+        if (by == id) { let(); waiting?.let { waiting = null; if (phase == Phase.COMBINATION && !checking) add(it) } }
+        after()
+    }
+    /** The window lost the buttons: none of them is known to be down any more. */
+    fun lost() { let(); waiting = null; down.clear(); after() }
+
+    /** The time goes on by [ms]. */
+    fun step(ms: Long) {
+        if (share > 0f || holding) {
+            share = (share + if (holding) ms / FULL_MS else -ms / EMPTY_MS).coerceIn(0f, 1f)
+            if (holding && share >= 1f) { let(); full() }
+        }
+        val now = world.uptime()
+        if (phase == Phase.STARTING && sentAt >= 0 && now - sentAt > OPENS_MS) { sentAt = -1; rest(); since = now; note = "The game didn’t open"; world.message() }
+        // a button whose release never came must not keep the lockscreen there
+        if (doneAt >= 0 && now - doneAt > RELEASE_MS && down.isNotEmpty()) { down.clear(); after() }
+    }
+    private fun full() { when (which) {
+        Btn.B -> { waiting = null; share = 0f; if (presses.isEmpty()) phase = Phase.REST else clear() }
+        else -> { goal = which; if (combination.set) { phase = Phase.COMBINATION; clear(); share = 0f } else finish() }
+    } }
+    private fun add(p: Place) {
+        presses += p; entered = presses.size; note = null; if (presses.size < length) return
+        checking = true
+        world.check(presses.toList()) { ok -> checking = false; if (phase == Phase.COMBINATION) { if (ok) { wrong = 0; left = FORGOTTEN_MS; world.keep(0, left); finish() } else { clear(); wrong++; world.keep(wrong, left); note = "That was not it"; world.message() } } }
+    }
+    private fun finish() { share = 1f; which = goal; clear(); doneAt = world.uptime(); if (goal == Btn.X && game != null) { phase = Phase.STARTING; world.launch() } else { phase = Phase.DONE; world.select(); world.unlocked() }; after() }
+    /** The press that unlocked never reaches the game behind: only when everything is let go does the lockscreen leave, or Hearth start the game. */
+    private fun after() {
+        if (doneAt < 0 || down.isNotEmpty()) return
+        doneAt = -1
+        if (phase == Phase.DONE) world.leave() else if (phase == Phase.STARTING) { if (world.play(game!!)) sentAt = world.uptime() else sentAt = world.uptime() - OPENS_MS }
+    }
+    /** Something covers the lockscreen while the game starts: that is the game, or Hearth on the way to it. */
+    fun covered(): Boolean { if (phase != Phase.STARTING || sentAt < 0) return false; phase = Phase.DONE; sentAt = -1; world.unlocked(); return true }
+
+    /** One second of the ten minutes, only while the screen is on and shows the lockscreen. */
+    fun second(ms: Long = 1000) {
+        if (!forgotten || phase == Phase.DONE || phase == Phase.STARTING) return
+        left = (left - ms).coerceAtLeast(0); if (left % 10_000 < ms) world.keep(wrong, left)
+        if (left > 0) return
+        wrong = 0; left = FORGOTTEN_MS; world.keep(0, left); world.removeCombination(); goal = Btn.A; finish()
+    }
+
+    companion object {
+        const val FULL_MS = 900f; const val EMPTY_MS = 300f; const val OPENS_MS = 2500L; const val RELEASE_MS = 3000L
+        const val TRIES = 5; const val FORGOTTEN_MS = 600_000L
+    }
+}

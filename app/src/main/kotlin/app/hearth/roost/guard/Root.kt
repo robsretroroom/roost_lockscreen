@@ -1,0 +1,78 @@
+package app.hearth.roost.guard
+
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/** What came out of a command. */
+class Out(val code: Int, val text: String)
+
+/** Runs one command as root and waits for it. Null: there was no answer in time, or no root at all. The tests put a stand-in in here. */
+fun interface Shell { fun run(cmd: String, timeoutSec: Long): Out? }
+
+/**
+ * Magisk's su: one session that stays open, so Magisk asks and reports once and not for every command. When it ends, or a command takes too
+ * long, the next command opens a new one. [open] starts the session; the tests put a shell without root in there.
+ */
+class Su(private val open: () -> Process = { ProcessBuilder("su").redirectErrorStream(false).start() }) : Shell {
+    private class Session(val p: Process) {
+        val lines = LinkedBlockingQueue<String>()
+        init {
+            Thread { runCatching { p.inputStream.bufferedReader().forEachLine { lines += it } }; lines += END }.apply { isDaemon = true; name = "RoostRoot" }.start()
+            Thread { runCatching { val b = ByteArray(4096); while (p.errorStream.read(b) >= 0) { /* nobody reads it, but it must not fill up */ } } }.apply { isDaemon = true; name = "RoostRootErrors" }.start()
+        }
+    }
+    private var session: Session? = null; private var n = 0
+
+    @Synchronized override fun run(cmd: String, timeoutSec: Long): Out? {
+        val s = session?.takeIf { it.p.isAlive } ?: runCatching { Session(open()) }.getOrNull()?.also { session = it } ?: return null
+        val mark = "roost-" + (++n)
+        val sent = runCatching { s.p.outputStream.apply { write("{\n$cmd\n} < /dev/null\nr=$?\necho \"\"\necho \"$mark \$r\"\n".toByteArray()); flush() } }.isSuccess
+        val out = ArrayList<String>(); val end = System.nanoTime() + timeoutSec * 1_000_000_000L
+        while (sent) {
+            val l = s.lines.poll((end - System.nanoTime()).coerceAtLeast(0), TimeUnit.NANOSECONDS) ?: break
+            if (l == END) break
+            if (l.startsWith("$mark ")) return Out(l.substringAfter(' ').toIntOrNull() ?: -1, out.joinToString("\n"))
+            out += l
+        }
+        s.p.destroyForcibly(); session = null; return null
+    }
+    private companion object { const val END = "\u0000end" }
+}
+
+/**
+ * Everything Roost does as root. As in Hearth, only the fixed templates below ever run. The only parts that change are Roost's own process
+ * number, its own folder and a counter, each checked first. Nothing Hearth, a game, a setting or the internet says ever reaches the shell.
+ */
+class Root(private val shell: Shell) {
+    /** Asks for root. Magisk shows its own question the first time, so [patient] waits for an answer. */
+    fun check(patient: Boolean = false): Boolean = shell.run(CHECK, if (patient) 45 else 5)?.let { it.code == 0 && it.text.contains("uid=0") } == true
+
+    /** Whether Android's own lockscreen is turned off, or null when it doesn't say. */
+    fun lockDisabled(): Boolean? = shell.run(LOCK_STATE, 8)?.takeIf { it.code == 0 }?.text?.trim()?.let { when (it) { "true" -> true; "false" -> false; else -> null } }
+    /** Turns it off or on, and looks whether that is how it is now. */
+    fun setLockDisabled(off: Boolean): Boolean { shell.run(if (off) LOCK_OFF else LOCK_ON, 8); return lockDisabled() == off }
+
+    /** Which app is open: the package of the window Android calls focused, also right after the screen went off. Null when it can't be told. */
+    fun openApp(): String? = shell.run(OPEN_APP, 4)?.takeIf { it.code == 0 }?.text?.let(::focused)
+
+    /** Brings Roost's lockscreen to the front where Android didn't let the app itself do it. */
+    fun toFront(app: String): Boolean = APP.matches(app) && shell.run("am start --user current -n $app/app.hearth.roost.LockActivity", 5)?.let { it.code == 0 && !it.text.contains("Error") } == true
+
+    /** Starts the watcher, which blocks and frees again by itself. See [Watcher]. */
+    fun watch(dir: String, pid: Int, session: Int): Boolean = DIR.matches(dir) && !dir.contains("..") && pid > 1 && session > 0 && shell.run(Watcher.start(dir, pid, session), 5)?.code == 0
+    /** Frees Home, the recent apps and the notifications, without the watcher. */
+    fun free(): Boolean = shell.run(Watcher.FREE, 8)?.code == 0
+
+    companion object {
+        const val CHECK = "id"
+        const val LOCK_STATE = "locksettings get-disabled"
+        const val LOCK_OFF = "locksettings set-disabled true"
+        const val LOCK_ON = "locksettings set-disabled false"
+        const val OPEN_APP = "dumpsys window displays | grep -E 'mFocusedApp=|mCurrentFocus='"
+        private val APP = Regex("app\\.hearth\\.roost(\\.debug)?")
+        private val DIR = Regex("/[A-Za-z0-9._/-]{1,180}")
+        private val PKG = Regex("u\\d+ ([A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+)/")
+        /** The app in "mFocusedApp=ActivityRecord{… u0 org.example/.Main t12}". With several screens the last one with an app counts. */
+        fun focused(dump: String): String? { val l = dump.lines(); return (l.filter { "mFocusedApp=" in it }.ifEmpty { l.filter { "mCurrentFocus=" in it } }).mapNotNull { PKG.find(it)?.groupValues?.get(1) }.lastOrNull() }
+    }
+}
