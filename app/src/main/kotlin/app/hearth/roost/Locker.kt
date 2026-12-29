@@ -49,7 +49,7 @@ class Locker(private val app: RoostApp) : Keeper {
             app.main.post { begin(false, open, {}); up() }
         }
     }
-    fun screenOn() { session?.takeIf { !it.trial && !it.over }?.let { it.model.woke(); check(it) } }
+    fun screenOn() { session?.takeIf { !it.trial && !it.over }?.let { check(it) } }
 
     private fun begin(trial: Boolean, open: String?, unlocked: () -> Unit) {
         val old = session; val s = Session(trial, open, unlocked); old?.let { s.activity = it.activity; s.drawn = it.drawn; it.over = true }
@@ -88,7 +88,10 @@ class Locker(private val app: RoostApp) : Keeper {
     fun covered(a: LockActivity) {
         val s = session?.takeIf { it.activity === a && !it.over } ?: return
         if (s.model.covered()) { end(s); return }
-        if (!power.isInteractive) return
+        // falling asleep stops the window too, and Android can say so late, when the screen is on again: only what is still so in a moment counts
+        app.main.postDelayed({ if (session === s && !s.over && s.activity === a && !a.front && s.drawn && power.isInteractive) passed(s) }, SETTLE_MS)
+    }
+    private fun passed(s: Session) {
         // Home without a combination: that is a way out like any other
         if (!s.firm) { app.log.add("Left with Home"); end(s); return }
         app.log.add("Back to the front"); runCatching { app.startActivity(intent()) }
@@ -138,5 +141,5 @@ class Locker(private val app: RoostApp) : Keeper {
     override fun root(ask: Boolean, then: (Boolean) -> Unit) = app.worker.execute { val r = app.guard.root.check(ask); if (r) app.guard.atStart(); app.main.post { then(r) } }
     override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, app.packageName, unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }
     override fun log() = app.log.text()
-    companion object { const val DRAWN_MS = 5000L }
+    companion object { const val DRAWN_MS = 5000L; const val SETTLE_MS = 250L }
 }

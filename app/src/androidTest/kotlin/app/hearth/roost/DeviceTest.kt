@@ -36,6 +36,8 @@ class DeviceTest {
         @BeforeClass @JvmStatic fun before() { RoostApp.given = shell; sh("appops set ${ins.targetContext.packageName} SYSTEM_ALERT_WINDOW allow; pm grant ${ins.targetContext.packageName} android.permission.POST_NOTIFICATIONS; settings put system screen_off_timeout 600000; locksettings set-disabled false") }
         /** While false there is no root, as after it was taken away in Magisk. */
         @Volatile var root = true
+        /** Android's sign for "Home is blocked", StatusBarManager.DISABLE_HOME. */
+        const val HOME = 0x00200000L
         val shell = Shell { cmd, _ -> if (root) sh(cmd) else null }
     }
     private val ctx: Context get() = ins.targetContext; private val app get() = ctx.applicationContext as RoostApp
@@ -43,8 +45,8 @@ class DeviceTest {
     private fun front(): String? = Root(shell2).openApp()
     private val shell2 = Shell { cmd, _ -> sh(cmd) }
     private fun lockFront() = sh("dumpsys window displays | grep mFocusedApp=").text.contains("LockActivity")
-    private fun flags() = sh("dumpsys statusbar | grep -iE 'disable|what1'").text
-    private fun blocked() = sh("dumpsys statusbar").text.lines().any { "com.android.shell" in it && Regex("(what1|disable1)=0x0*[1-9a-f]").containsMatchIn(it) }
+    private fun flags() = sh("dumpsys statusbar | grep -iE 'mDisabled|what1|pkg='").text
+    private fun blocked() = Regex("mDisabled1=0x([0-9a-fA-F]+)").findAll(sh("dumpsys statusbar").text).any { it.groupValues[1].toLong(16) and HOME != 0L }
     private fun power(on: Boolean) { sh("input keyevent ${if (on) "KEYCODE_WAKEUP" else "KEYCODE_SLEEP"}") }
     private fun key(code: Int, ms: Long) { val t = SystemClock.uptimeMillis(); fun e(a: Int, r: Int = 0) = ins.uiAutomation.injectInputEvent(KeyEvent(t, SystemClock.uptimeMillis(), a, code, r, 0, 0, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_GAMEPAD), true)
         e(0); Thread.sleep(ms); e(1) }

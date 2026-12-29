@@ -45,6 +45,8 @@ class LockActivity : ComponentActivity() {
     /** Another time it is up: a new session in the same window. */
     fun shows() { val s = app.locker.came(this); if (s == null) finish() else if (s !== session) { keys.clear(); session = s } }
     override fun onStart() { super.onStart(); front = true; if (app.locker.session == null) leave() else shows() }
+    /** From here on presses count. One that began before is ignored: the button that woke the device, or one that was held all along. */
+    override fun onResume() { super.onResume(); session?.model?.woke() }
     override fun onStop() { super.onStop(); front = false; app.locker.covered(this) }
     override fun onDestroy() { app.locker.gone(this); super.onDestroy() }
     override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (!has) { keys.clear(); session?.model?.lost() } }
