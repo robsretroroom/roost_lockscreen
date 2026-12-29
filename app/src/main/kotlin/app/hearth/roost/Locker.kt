@@ -92,6 +92,15 @@ class Locker(private val app: RoostApp) : Keeper {
         // falling asleep does this too, and Android can say so late, when the screen is on again: only what is still so in a moment counts
         app.main.postDelayed({ if (session === s && !s.over && s.activity === a && !a.front && s.drawn && power.isInteractive) passed(s) }, SETTLE_MS)
     }
+    /**
+     * The buttons go somewhere else, though Android still calls the lockscreen running: the recent apps can do that, and so does the power menu, which
+     * may. With a combination Android is asked which app is in front, until the buttons are back.
+     */
+    fun unfocused(a: LockActivity) {
+        val s = session?.takeIf { it.activity === a && !it.over && it.firm } ?: return
+        app.main.postDelayed({ if (session === s && !s.over && s.activity === a && a.front && !a.hasWindowFocus() && s.drawn && power.isInteractive) app.worker.execute {
+            val o = app.guard.root.openApp(); app.main.post { if (session === s && !s.over && !a.hasWindowFocus()) { if (o != null && o != app.packageName) passed(s); unfocused(a) } } } }, SETTLE_MS * 2)
+    }
     private fun passed(s: Session) {
         if (s.model.covered()) { end(s); return }
         // Home without a combination: that is a way out like any other

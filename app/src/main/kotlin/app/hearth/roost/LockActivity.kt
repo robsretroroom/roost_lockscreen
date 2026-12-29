@@ -51,7 +51,7 @@ class LockActivity : ComponentActivity() {
     override fun onPause() { super.onPause(); front = false; app.locker.covered(this) }
     override fun onStop() { super.onStop(); app.locker.hidden(this) }
     override fun onDestroy() { app.locker.gone(this); super.onDestroy() }
-    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (!has) { keys.clear(); session?.model?.lost() } }
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (!has) { keys.clear(); session?.model?.lost(); app.locker.unfocused(this) } }
     fun leave() { session = null; finishAndRemoveTask(); if (android.os.Build.VERSION.SDK_INT < 34) @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {

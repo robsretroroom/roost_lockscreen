@@ -41,7 +41,7 @@ class DeviceTest {
         val shell = Shell { cmd, _ -> if (root) sh(cmd) else null }
     }
     private val ctx: Context get() = ins.targetContext; private val app get() = ctx.applicationContext as RoostApp
-    private fun until(what: String, ms: Long = 10_000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (SystemClock.uptimeMillis() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError("still waiting: $what\nfront: ${front()}\nsession: ${app.locker.session?.let { "drawn ${it.drawn}, front ${it.activity?.front}, focus ${it.activity?.hasWindowFocus()}, ${it.model.phase} ${it.model.share}" }}\nlog:\n${app.log.text().lines().takeLast(12).joinToString("\n")}") }
+    private fun until(what: String, ms: Long = 10_000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (SystemClock.uptimeMillis() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError("still waiting: $what\nfront: ${front()}\n${sh("dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp=|mFocusedWindow'").text}\nsession: ${app.locker.session?.let { "drawn ${it.drawn}, front ${it.activity?.front}, focus ${it.activity?.hasWindowFocus()}, ${it.model.phase} ${it.model.share}" }}\nlog:\n${app.log.text().lines().takeLast(12).joinToString("\n")}") }
     private fun front(): String? = Root(shell2).openApp()
     private val shell2 = Shell { cmd, _ -> sh(cmd) }
     private fun lockFront() = sh("dumpsys window displays | grep mFocusedApp=").text.contains("LockActivity")
