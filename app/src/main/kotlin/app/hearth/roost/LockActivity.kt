@@ -44,10 +44,12 @@ class LockActivity : ComponentActivity() {
     override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); shows() }
     /** Another time it is up: a new session in the same window. */
     fun shows() { val s = app.locker.came(this); if (s == null) finish() else if (s !== session) { keys.clear(); session = s } }
-    override fun onStart() { super.onStart(); front = true; if (app.locker.session == null) leave() else shows() }
+    override fun onStart() { super.onStart(); if (app.locker.session == null) leave() else shows() }
     /** From here on presses count. One that began before is ignored: the button that woke the device, or one that was held all along. */
-    override fun onResume() { super.onResume(); session?.model?.woke() }
-    override fun onStop() { super.onStop(); front = false; app.locker.covered(this) }
+    override fun onResume() { super.onResume(); front = true; session?.model?.woke() }
+    /** Android says "stopped" up to ten seconds late, "paused" at once. */
+    override fun onPause() { super.onPause(); front = false; app.locker.covered(this) }
+    override fun onStop() { super.onStop(); app.locker.hidden(this) }
     override fun onDestroy() { app.locker.gone(this); super.onDestroy() }
     override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (!has) { keys.clear(); session?.model?.lost() } }
     fun leave() { session = null; finishAndRemoveTask(); if (android.os.Build.VERSION.SDK_INT < 34) @Suppress("DEPRECATION") overridePendingTransition(0, 0) }

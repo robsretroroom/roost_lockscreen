@@ -84,14 +84,16 @@ class Locker(private val app: RoostApp) : Keeper {
 
     fun came(a: LockActivity): Session? { val s = session?.takeIf { !it.over } ?: return null; s.activity = a; return s }
     fun gone(a: LockActivity) { session?.takeIf { it.activity === a }?.let { it.activity = null } }
-    /** Something else is in front, with the screen on. */
+    /** The window is hidden for good: while a game starts, that is the game. */
+    fun hidden(a: LockActivity) { val s = session?.takeIf { it.activity === a && !it.over } ?: return; if (s.model.covered()) end(s) }
+    /** Something else is in front. */
     fun covered(a: LockActivity) {
         val s = session?.takeIf { it.activity === a && !it.over } ?: return
-        if (s.model.covered()) { end(s); return }
-        // falling asleep stops the window too, and Android can say so late, when the screen is on again: only what is still so in a moment counts
+        // falling asleep does this too, and Android can say so late, when the screen is on again: only what is still so in a moment counts
         app.main.postDelayed({ if (session === s && !s.over && s.activity === a && !a.front && s.drawn && power.isInteractive) passed(s) }, SETTLE_MS)
     }
     private fun passed(s: Session) {
+        if (s.model.covered()) { end(s); return }
         // Home without a combination: that is a way out like any other
         if (!s.firm) { app.log.add("Left with Home"); end(s); return }
         app.log.add("Back to the front"); runCatching { app.startActivity(intent()) }

@@ -41,7 +41,7 @@ class DeviceTest {
         val shell = Shell { cmd, _ -> if (root) sh(cmd) else null }
     }
     private val ctx: Context get() = ins.targetContext; private val app get() = ctx.applicationContext as RoostApp
-    private fun until(what: String, ms: Long = 10_000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (SystemClock.uptimeMillis() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError("still waiting: $what\nfront: ${front()}\nlog:\n${app.log.text()}") }
+    private fun until(what: String, ms: Long = 10_000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (SystemClock.uptimeMillis() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError("still waiting: $what\nfront: ${front()}\nsession: ${app.locker.session?.let { "drawn ${it.drawn}, front ${it.activity?.front}, focus ${it.activity?.hasWindowFocus()}, ${it.model.phase} ${it.model.share}" }}\nlog:\n${app.log.text().lines().takeLast(12).joinToString("\n")}") }
     private fun front(): String? = Root(shell2).openApp()
     private val shell2 = Shell { cmd, _ -> sh(cmd) }
     private fun lockFront() = sh("dumpsys window displays | grep mFocusedApp=").text.contains("LockActivity")
@@ -50,6 +50,8 @@ class DeviceTest {
     private fun power(on: Boolean) { sh("input keyevent ${if (on) "KEYCODE_WAKEUP" else "KEYCODE_SLEEP"}") }
     private fun key(code: Int, ms: Long) { val t = SystemClock.uptimeMillis(); fun e(a: Int, r: Int = 0) = ins.uiAutomation.injectInputEvent(KeyEvent(t, SystemClock.uptimeMillis(), a, code, r, 0, 0, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_GAMEPAD), true)
         e(0); Thread.sleep(ms); e(1) }
+    /** The lockscreen is drawn, in front, and gets the buttons. */
+    private fun awake() { until("awake and drawn") { app.locker.session?.let { it.drawn && it.activity?.front == true && it.activity?.hasWindowFocus() == true } == true }; Thread.sleep(300) }
     private fun hold(code: Int = KeyEvent.KEYCODE_BUTTON_A) = key(code, 1400)
     /** Another app stands for the game. */
     private fun openOther() { sh("am start -W -a android.settings.SETTINGS"); until("the other app is open") { front() == "com.android.settings" } }
@@ -63,12 +65,12 @@ class DeviceTest {
         assertFalse("nothing is blocked yet: ${flags()}", blocked()); assertEquals(0, sh(Watcher.BLOCK).code); assertTrue("Android blocks: ${flags()}", blocked()); assertEquals(0, sh(Watcher.FREE).code); assertFalse("and frees: ${flags()}", blocked()) }
 
     @Test fun b_offAndOnAndBackWhereItWas() { openOther(); assertNull(turn(true)); assertEquals(true, app.guard.root.lockDisabled()); until("it listens") { service() }
-        repeat(3) { power(false); until("the lockscreen is up") { lockFront() }; power(true); until("and drawn") { app.locker.session?.drawn == true }; assertEquals("com.android.settings", app.locker.session!!.open); assertFalse(blocked()); hold(); until("back exactly where it was") { front() == "com.android.settings" }; assertNull(app.locker.session) }
+        repeat(3) { power(false); until("the lockscreen is up") { lockFront() }; power(true); awake(); assertEquals("com.android.settings", app.locker.session!!.open); assertFalse(blocked()); hold(); until("back exactly where it was") { front() == "com.android.settings" }; assertNull(app.locker.session) }
         Thread.sleep(6000); assertTrue("five seconds later it is still on", app.guard.state.on); turn(false); assertEquals(false, app.guard.root.lockDisabled()); power(false); Thread.sleep(1500); power(true); Thread.sleep(1500); assertFalse("off is off", lockFront()) }
 
-    @Test fun c_homeIsAWayOutWithoutACombination() { openOther(); turn(true); power(false); until("up") { lockFront() }; power(true); until("drawn") { app.locker.session?.drawn == true }; sh("input keyevent KEYCODE_HOME"); until("home") { app.locker.session == null && !lockFront() }; assertFalse(blocked()) }
+    @Test fun c_homeIsAWayOutWithoutACombination() { openOther(); turn(true); power(false); until("up") { lockFront() }; power(true); awake(); sh("input keyevent KEYCODE_HOME"); until("home") { app.locker.session == null && !lockFront() }; assertFalse(blocked()) }
 
-    @Test fun d_withACombination() { val mine = listOf(Place.UP, Place.EAST, Place.L1, Place.SOUTH); app.combination.save(mine); openOther(); turn(true); power(false); until("up") { lockFront() }; until("blocked") { blocked() }; power(true); until("drawn") { app.locker.session?.drawn == true }
+    @Test fun d_withACombination() { val mine = listOf(Place.UP, Place.EAST, Place.L1, Place.SOUTH); app.combination.save(mine); openOther(); turn(true); power(false); until("up") { lockFront() }; until("blocked") { blocked() }; power(true); awake()
         repeat(2) { sh("input keyevent KEYCODE_HOME"); until("Home brings nobody past it") { lockFront() && app.locker.session?.activity?.front == true } }; sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }
         hold(); Thread.sleep(200); assertEquals(LockModel.Phase.COMBINATION, app.locker.session!!.model.phase); fun tap(vararg c: Int) = c.forEach { key(it, 60); Thread.sleep(60) }
         tap(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP); until("a wrong one clears itself") { app.locker.session!!.model.wrong == 1 && app.locker.session!!.model.entered == 0 }; assertTrue(blocked())
