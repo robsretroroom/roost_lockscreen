@@ -15,7 +15,7 @@ It belongs to the Firelight family beside [Hearth](https://github.com/robsretror
 
 - **Unlocking.** Hold A until the ring is full, and you are back exactly where you were. The press never reaches the game behind.
 - **The time** in words, "Just past quarter to ten", or in numbers.
-- **The last played game.** With Hearth 0.3.0-rc24 or newer, hold X to go back to it. X is hidden while a game is still open, so nothing unsaved gets lost.
+- **The last played game.** With Hearth 0.3.0-rc24 or newer, hold X to go back to it; from Hearth rc25 on, with Cauldron rc23 or Skewer rc11, without a gap. X is hidden while a game is still open, so nothing unsaved gets lost.
 - **A button combination,** if you want one: four to eight presses. It keeps casual users out and is **no real security**.
 - **Your own picture** behind it, as soft as you like.
 - **Firelight.** The family's look and sounds, in Dark, Light and AMOLED. Theme, accent, volume and buttons can follow Hearth.

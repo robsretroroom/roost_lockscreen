@@ -74,7 +74,7 @@ uinput /data/local/tmp/pad.json > /dev/null 2>&1 &
 i=0; until tail -n 1 $L | grep -qE "Waits for the card|app is in front|Freed|Unlocked"; do i=$((i+1)); [ $i -gt 400 ] && { echo "never began: $(tail -n 3 $L)"; exit 1; }; sleep 0.03; done
 t=$(now); sheet && echo "it waits"; eval "$1"
 while :; do n=$(( $(now) - t )); [ $n -gt 15000 ] && break
-  if sheet; then [ "$2" = lock_too ] && grep -q "The game didn’t open" $L && { echo "back after $n"; exit 0; }; continue; fi
+  if sheet; then [ "$2" = lock_too ] && grep -q "The game didn" $L && { echo "back after $n"; exit 0; }; continue; fi
   dumpsys window displays | grep -m1 mCurrentFocus= | grep -q LockActivity && continue
   break; done
 echo "free after $n"

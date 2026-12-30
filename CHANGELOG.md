@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-rc4
+**Firelight:** starting your last game without a gap.
+
+- The game's card stays over everything until the same card stands on the game's own screen: no status bar, no jump and no dark flash in between, five seconds at most. This needs Hearth 0.3.0-rc25 with Cauldron 0.3.0-rc23 or Skewer 0.3.0-rc11. With every other app the card goes as before, but never before it has arrived in the middle.
+- When no game follows after all, the lockscreen comes back and says "The game didn't open". With a button combination it is asked for again.
+- If the screen goes off while a game starts, the device is locked as always.
+- In the setup on a phone held upright, Back and Next stand clear of Android's own bar and above an open keyboard.
+
+For developers: this version uses kit 39, https://github.com/robsretroroom/firelight_kit/tree/243a43c
+
 ## 0.3.0-rc3
 **Firelight:** Roost stays on, stays shut, and uses the family's newest kit.
 
