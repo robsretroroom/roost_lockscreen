@@ -56,6 +56,9 @@ class DeviceTest {
     /** The lockscreen is drawn, in front, and gets the buttons. */
     private fun awake() { until("awake and drawn") { app.locker.session?.let { it.drawn && it.activity?.front == true && it.activity?.hasWindowFocus() == true } == true }; Thread.sleep(300) }
     private fun hold(code: Int = KeyEvent.KEYCODE_BUTTON_A) = key(code, 1400)
+    /** The recent apps, past the service that swallows their button. A slow emulator brings them seconds later: only when they have come and gone does the next press count. */
+    private fun recents() { fun times() = app.log.text().lines().count { "Back to the front" in it }
+        val n = times(); sh("input keyevent KEYCODE_APP_SWITCH"); val end = SystemClock.uptimeMillis() + 8000; while (times() == n && SystemClock.uptimeMillis() < end) Thread.sleep(100); Thread.sleep(800); until("nor do the recent apps") { lockFront() }; awake() }
     /** Another app stands for the game. */
     private fun openOther() { sh("am start -W -a android.settings.SETTINGS"); until("the other app is open") { front() == "com.android.settings" } }
     private fun turn(on: Boolean): Any? { var r: Any? = "none"; val l = java.util.concurrent.CountDownLatch(1); if (on) app.locker.on { r = it; l.countDown() } else app.locker.off { l.countDown() }; assertTrue(l.await(30, java.util.concurrent.TimeUnit.SECONDS)); return r }
@@ -82,7 +85,7 @@ class DeviceTest {
         // the last row is where Android draws its own bar over everything; the minute may change meanwhile. The picture itself must not move
         assertTrue("another app shines through, or the picture jumps: $most of ${before.size}\n${(0 until 24).joinToString("\n") { y -> (0 until 40).joinToString("") { x -> val i = y * 40 + x; if ((0..16 step 8).any { k -> kotlin.math.abs((before[i] shr k and 255) - (worst[i] shr k and 255)) > 7 }) "#" else "." } }}\nbefore ${before.slice(listOf(100, 420, 500, 780, 900)).joinToString { "%06x".format(it and 0xffffff) }} then ${worst.slice(listOf(100, 420, 500, 780, 900)).joinToString { "%06x".format(it and 0xffffff) }}", most < before.size / 8) }
 
-    @Test fun c_homeDoesNothingWithoutACombination() { openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; power(true); awake(); nothingShinesThrough(); sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }; awake(); hold(); until("unlocked") { app.locker.session == null && !lockFront() }; until("free", 4000) { !blocked() }; assertFalse(curtain()) }
+    @Test fun c_homeDoesNothingWithoutACombination() { openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; power(true); awake(); nothingShinesThrough(); recents(); hold(); until("unlocked") { app.locker.session == null && !lockFront() }; until("free", 4000) { !blocked() }; assertFalse(curtain()) }
 
     /** The sheet takes the touches: a finger on the hint unlocks, also when no button works. */
     @Test fun j_aFingerUnlocks() { app.app.change { it.copy(lastGame = false) }; openOther(); assertNull(turn(true)); repeat(3) { round -> if (round > 0) until("free again") { !blocked() }; power(false); until("up") { lockFront() }; until("blocked") { blocked() }; /* off for a moment, as a device is: Android's own gesture area hears a little later that Home is blocked */ Thread.sleep(1500); power(true); awake(); until("the sheet is there") { curtain() }
@@ -112,7 +115,7 @@ class DeviceTest {
     @Test fun l_rootGoesWhileLocked() { val mine = List(4) { Place.L1 }; app.combination.save(mine); openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; power(true); awake(); Thread.sleep(3500); val t = SystemClock.uptimeMillis(); root = false; while (app.locker.session != null || curtain()) { assertTrue("still locked", SystemClock.uptimeMillis() - t < 5000); Thread.sleep(100) }; until("the watcher frees", 6000) { !blocked() }; assertFalse(app.guard.state.on); root = true }
 
     @Test fun d_withACombination() { val mine = listOf(Place.UP, Place.EAST, Place.L1, Place.SOUTH); app.combination.save(mine); openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; until("blocked") { blocked() }; power(true); awake()
-        nothingShinesThrough(); sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }; awake()
+        nothingShinesThrough(); recents()
         hold(); Thread.sleep(200); assertEquals(LockModel.Phase.COMBINATION, app.locker.session!!.model.phase); fun tap(vararg c: Int) = c.forEach { key(it, 60); Thread.sleep(60) }
         tap(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP); until("a wrong one clears itself") { app.locker.session!!.model.wrong == 1 && app.locker.session!!.model.entered == 0 }; assertTrue(blocked())
         tap(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_A); until("open") { app.locker.session == null && !lockFront() }; until("free", 3000) { !blocked() }; assertFalse("and the picture is away", curtain())
