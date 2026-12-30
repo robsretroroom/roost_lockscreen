@@ -68,7 +68,7 @@ begin_() { local k='{"id":1,"command":"register","name":"Roost Test Pad","vid":6
   echo "$k" > /tmp/pad.json; adb push /tmp/pad.json /data/local/tmp/pad.json > /dev/null
   cat > /tmp/s.sh <<'M'
 now() { read -r u x < /proc/uptime; echo $(( ${u%.*} * 1000 + 10#${u#*.} * 10 )); }
-sheet() { dumpsys window windows | grep -q "Window{.*RoostCurtain"; }
+sheet() { dumpsys window windows 2>/dev/null | grep -q "Window{.*RoostCurtain"; }
 L=/data/data/app.hearth.roost.debug/files/log.txt; P=$(pidof app.hearth.roost.debug)
 uinput /data/local/tmp/pad.json > /dev/null 2>&1 &
 i=0; until tail -n 1 $L | grep -qE "Waits for the card|app is in front|Freed|Unlocked"; do i=$((i+1)); [ $i -gt 400 ] && { echo "never began: $(tail -n 3 $L)"; exit 1; }; sleep 0.03; done
@@ -79,9 +79,10 @@ while :; do n=$(( $(now) - t )); [ $n -gt 15000 ] && break
   break; done
 echo "free after $n"
 M
-  adb push /tmp/s.sh /data/local/tmp/s.sh > /dev/null; adb shell "su 0 sh /data/local/tmp/s.sh '${1:-exit 0}' $2" 2>&1 | tr -d '\r'; }
+  adb push /tmp/s.sh /data/local/tmp/s.sh > /dev/null; adb shell "su 0 sh /data/local/tmp/s.sh '${1:-exit 0}' $2" 2>&1 | tr -d '\r' | grep -v "Broken pipe"; }
 # start_ <least ms> <most ms> <what happens meanwhile> <name> [lock_too: the lockscreen may be back instead]
 start_() { local o n; o=$(begin_ "$3" "$5"); n=$(echo "$o" | grep -oE '(free|back) after [0-9]+' | grep -oE '[0-9]+'); say "$4: ${n:-?} ms ($(echo "$o" | tr '\n' ' '))"
+  if [ "$5" = lock_too ]; then echo "$o" | grep -q "^back after" && say "ok: $4: the lockscreen says so" || { fail "$4: it opened instead"; sh_ "tail -n 12 $F/log.txt"; adb shell "logcat -b events -d | grep -E 'wm_(create|resume|pause|stop|finish|set_resumed|task|on_)' | tail -40 | cut -c1-200"; }; fi
   [ "$1" = 0 ] && [ "$2" != $LIMIT ] || echo "$o" | grep -q "it waits" || fail "$4: the picture didn't wait"
   [ -n "$n" ] && [ "$n" -ge "$1" ] && [ "$n" -le "$2" ] || fail "$4: ${n:-?} ms, wanted $1 to $2"; }
 # No game after all: either everything is free, or the lockscreen is there as before and its buttons open it
