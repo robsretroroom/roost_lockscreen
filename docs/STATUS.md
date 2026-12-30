@@ -4,7 +4,12 @@ Newest test version: **0.3.0-rc4**, [release](https://github.com/robsretroroom/r
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-- Nothing yet.
+Three things about rows that Hearth sets don't follow the guide yet. Each gets a test or a picture.
+- **A locked row:** A does nothing there and "A Select" leaves the bar; it comes back on the next row that can be changed. A tap with the finger may still say that Hearth sets this.
+- **The locked accent colours** can be selected too, like every row of a list. The one with the focus is at full strength, the others stay at 60 %, and A does nothing. The heading stays
+  "Accent colour · Set in Hearth" with the lock.
+- **"About this setting"** says why the row is locked and where to change it, for example: "Set in Hearth: Match Hearth is on, so the theme comes from Hearth. Turn Match Hearth off on the
+  Hearth page to choose here."
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -22,6 +27,10 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - With a combination a game that didn't open asks for it again: that is "the sheet stays the lockscreen's" from his start message for rc4.
 - The settings card says "Combination", its page "Button combination". Match Hearth takes over the blur too. Icon `#1D60BC` (before: night blue `#24466B`).
 - "Force stop" twice within five minutes stays a way out: the helper that starts Roost again gives up then and brings Android's lockscreen back.
+- "Try it now" blocks nothing and Home leaves it: it is only a trial, so there should be an easy way out.
+- The full versions of 0.3.0 come out in this order: Ember, Wildfire and Woodpile, then Cauldron and Skewer, then Hearth, and **Roost last**. Each one only when Paul says so.
+- Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; there is nothing to do here.
+- The About text on GitHub is set by Paul himself.
 - `main` got the README and its picture on his word on 30 December 2026. Its links to code point to `firelight-kit`; with the full 0.3.0 they go back to relative ones.
 - Hearth's, Cauldron's and Skewer's half of "Hold to play" is built in their own chats. No message to them is wanted from here; what the guide needs goes through Paul to the guide chat.
 
@@ -42,7 +51,3 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - The bottom edge belongs to Android's gestures: a finger on a hint can bring the launcher to the front. `Locker.backTo` brings the open app back.
 - The tests' own Hearth and game are `androidTest/java/.../other/`: `FakeHearth` shows exactly what Hearth hands over (`call("last")`, the keys are in `LastGame.kt`).
 - With Claude's access GitHub's REST API works (`gh api`), GraphQL and the repository's settings don't. Libraries sometimes answer "too many requests": `tools/patient.sh` waits.
-
-## Questions for Paul
-- **The About text on GitHub** can't be set from a chat. Is it in? Proposed: "Calm lockscreen for rooted Android handhelds, with the time in words. One of the Firelight apps."
-- "Try it now" in the settings blocks nothing, so Home leaves it. Is that still right, now that Home does nothing in the real lockscreen?

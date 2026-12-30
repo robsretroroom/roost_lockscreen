@@ -18,6 +18,8 @@ kit or the guide here. If a rule is missing or unclear, stop and tell Paul, so h
 ## Tests
 - Here: `gradle :app:testDebugUnitTest` (Gradle 8.11.1, JDK 17 or newer, Android SDK 36). It draws every screen into `app/build/screens`; `tools/firelight-pictures.py compare app/build/screens
   docs/firelight-pictures` names each change. Look at every changed picture, then copy it over. A new version always changes `settings_system*` and `window_changes`.
+- **Android's SDK:** Paul accepts Google's licence for it. Every chat for this app may download the SDK into its own workspace, outside the repository, without asking again. If Google's servers can't be
+  reached from there, don't look for a way around it: GitHub builds.
 - On GitHub every push to `firelight-kit` runs the full check: the app, the pictures, and a real Android 15 with root: `DeviceTest`, `tools/restart-test.sh`, `tools/lockout-test.sh`.
   In a commit message `[only DeviceTest]` or `[only lockout]` runs just that, `[skip ci]` nothing.
 - A change in `guard/` needs a test in `WatcherTest`, `GuardTest` or `CombinationTest`, and one on the real Android where Android itself has a say.
