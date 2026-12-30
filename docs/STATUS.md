@@ -27,7 +27,8 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 
 ## Decided against, and why
 - Drawn or moving fire on the lockscreen: the guide wants warmth, not flames, and nothing moves by itself. A sound on waking or for each press of a combination: others could listen.
-- A sheet that lets touches through: Android makes it 20 % see-through, so Home shone through in rc2. It is opaque now, takes the touches, and only lives while the watcher runs.
+- A sheet that lets touches through: Android makes it 20 % see-through, so Home shone through in rc2. It is opaque now, takes the touches, and only lives while the watcher runs. It has `fitInsetsTypes = 0`,
+  or it would get shorter and jump whenever Android's bars show.
 - `input keyevent` for Home in tests, and a helper that always restarts Roost: the first goes past the service, the second would leave no way out.
 
 ## Later
