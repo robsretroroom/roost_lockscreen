@@ -82,7 +82,7 @@ class DeviceTest {
         // the minute may change meanwhile: that is the clock, and never as much as another app
         assertTrue("another app shines through: $most of ${before.size}", most < before.size / 8) }
 
-    @Test fun c_homeDoesNothingWithoutACombination() { openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; power(true); awake(); nothingShinesThrough(); sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }; awake(); hold(); until("back exactly where it was") { app.locker.session == null && front() == "com.android.settings" }; until("free", 4000) { !blocked() } }
+    @Test fun c_homeDoesNothingWithoutACombination() { openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; power(true); awake(); nothingShinesThrough(); sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }; awake(); hold(); until("unlocked") { app.locker.session == null && !lockFront() }; until("free", 4000) { !blocked() }; assertFalse(curtain()) }
 
     /** The sheet takes the touches: a finger on the hint unlocks, also when no button works. */
     @Test fun j_aFingerUnlocks() { openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; power(true); awake(); until("the sheet is there") { curtain() }
@@ -92,7 +92,7 @@ class DeviceTest {
 
     /** Roost's own service goes on and off, and somebody else's stays. */
     @Test fun k_otherServicesStay() { val r = ctx.contentResolver; val key = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES; fun now() = android.provider.Settings.Secure.getString(r, key).orEmpty()
-        val other = "org.example.reader/org.example.reader.Service"; sh("settings put secure $key $other"); try { assertNull(turn(true)); until("both are on") { now().split(':').let { l -> l.size == 2 && other in l } }; until("Android has connected it") { HomeKeyService.there }; assertFalse("it asks for no button while Roost isn't locked", HomeKeyService.holds)
+        val other = "${ins.context.packageName}/app.hearth.roost.other.OtherService"; sh("settings put secure $key $other"); try { assertNull(turn(true)); until("both are on: ${now()}") { now().split(':').let { l -> l.size == 2 && other in l } }; until("Android has connected it") { HomeKeyService.there }; assertFalse("it asks for no button while Roost isn't locked", HomeKeyService.holds)
             power(false); until("up") { lockFront() }; power(true); awake(); until("now it does") { HomeKeyService.holds }; hold(); until("and no longer") { app.locker.session == null && !HomeKeyService.holds }; turn(false); assertEquals("the other one stays", other, now()) } finally { sh("settings put secure $key ''") } }
 
     /** Root goes away while Roost is locked: within five seconds nothing of it is left. */

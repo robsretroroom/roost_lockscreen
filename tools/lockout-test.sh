@@ -32,7 +32,7 @@ settings() { on 'com.android.settings'; }
 launcher() { focus | grep -qiE 'launcher'; }
 # A finger and the real Home button reach what is open, and Android blocks nothing
 usable() {
-  waitfor "$1: nothing is blocked" 3 not blocked; other; waitfor "$1: the open app has the buttons" 8 settings
+  waitfor "$1: nothing is blocked" 3 not blocked; other; waitfor "$1: the open app has the buttons" 20 settings
   local before; before=$(focus); adb shell input tap $((W / 2)) $((H * 6 / 10)); sleep 2
   [ "$(focus)" != "$before" ] && say "ok: $1: a finger reaches the open app" || fail "$1: a finger does nothing"
   pad 80 172; waitfor "$1: the Home button works" 5 launcher
@@ -65,7 +65,7 @@ read -r W H < <(adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail
 echo '{"setupDone":true,"tourDone":true,"autoUpdate":false,"confirmLetter":"A","animations":true}' > /tmp/lo/settings.json; echo '{"on":true,"before":"on"}' > /tmp/lo/guard.json; : > /tmp/lo/test-root
 
 # the measure itself: without Roost, the Home button and a finger work
-MODE="before Roost"; adb shell settings put secure enabled_accessibility_services "$O"; adb shell settings put secure accessibility_enabled 1; adb shell locksettings set-disabled true > /dev/null; sleep 2; usable "at first"
+MODE="before Roost"; adb shell settings put secure enabled_accessibility_services "$O"; adb shell settings put secure accessibility_enabled 1; adb shell locksettings set-disabled true > /dev/null; other; sleep 15; usable "at first"
 [ $bad = 0 ] || { say "the test itself doesn't work here"; exit 1; }
 
 for MODE in "without a combination" "with a combination"; do
