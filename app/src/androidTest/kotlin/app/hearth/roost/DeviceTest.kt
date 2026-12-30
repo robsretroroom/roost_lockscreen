@@ -33,7 +33,7 @@ class DeviceTest {
             ParcelFileDescriptor.AutoCloseOutputStream(p[1]).use { it.write("{\n$script\n} < /dev/null\nr=\$?\necho\necho roost-end \$r\n".toByteArray()) }
             ParcelFileDescriptor.AutoCloseInputStream(p[2]).use { e -> val t = ParcelFileDescriptor.AutoCloseInputStream(p[0]).use { it.readBytes().decodeToString() }; val err = e.readBytes().decodeToString(); val i = t.lastIndexOf("roost-end "); if (i < 0) return Out(-1, "$t$err"); return Out(t.substring(i + 10).trim().toInt(), t.substring(0, i).trimEnd()) }
         }
-        @BeforeClass @JvmStatic fun before() { RoostApp.given = shell; sh("appops set ${ins.targetContext.packageName} SYSTEM_ALERT_WINDOW allow; pm grant ${ins.targetContext.packageName} android.permission.POST_NOTIFICATIONS; settings put system screen_off_timeout 600000; locksettings set-disabled false") }
+        @BeforeClass @JvmStatic fun before() { RoostApp.given = shell; sh("appops set ${ins.targetContext.packageName} SYSTEM_ALERT_WINDOW allow; pm grant ${ins.targetContext.packageName} android.permission.POST_NOTIFICATIONS; settings put system screen_off_timeout 600000; locksettings set-disabled false\n# Android's one-time hint about full screen, long seen on a device that is in use\nsettings put secure immersive_mode_confirmations confirmed") }
         /** While false there is no root, as after it was taken away in Magisk. */
         @Volatile var root = true
         /** Android's sign for "Home is blocked", StatusBarManager.DISABLE_HOME. */
@@ -71,7 +71,7 @@ class DeviceTest {
     @Test fun c_homeIsAWayOutWithoutACombination() { openOther(); turn(true); power(false); until("up") { lockFront() }; power(true); awake(); sh("input keyevent KEYCODE_HOME"); until("home") { app.locker.session == null && !lockFront() }; assertFalse(blocked()) }
 
     @Test fun d_withACombination() { val mine = listOf(Place.UP, Place.EAST, Place.L1, Place.SOUTH); app.combination.save(mine); openOther(); turn(true); power(false); until("up") { lockFront() }; until("blocked") { blocked() }; power(true); awake()
-        repeat(2) { sh("input keyevent KEYCODE_HOME"); until("Home brings nobody past it") { lockFront() && app.locker.session?.activity?.front == true } }; sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }
+        repeat(2) { sh("input keyevent KEYCODE_HOME"); until("Home brings nobody past it") { lockFront() && app.locker.session?.activity?.front == true } }; sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }; awake()
         hold(); Thread.sleep(200); assertEquals(LockModel.Phase.COMBINATION, app.locker.session!!.model.phase); fun tap(vararg c: Int) = c.forEach { key(it, 60); Thread.sleep(60) }
         tap(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP); until("a wrong one clears itself") { app.locker.session!!.model.wrong == 1 && app.locker.session!!.model.entered == 0 }; assertTrue(blocked())
         tap(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_A); until("open") { app.locker.session == null && !lockFront() }; until("free", 3000) { !blocked() }
