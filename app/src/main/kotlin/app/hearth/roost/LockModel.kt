@@ -85,9 +85,13 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
             else -> {}
         }
     }
-    private fun begin(id: Any, btn: Btn) { if (which != btn) share = 0f; which = btn; by = id; holding = true; note = null }
+    private fun begin(id: Any, btn: Btn) { if (which != btn) share = 0f; which = btn; by = id; holding = true; note = null; from = share; began = world.uptime() }
+    /** Where the ring stood when the hold began, and when that was: the time counts, however few frames a busy device draws. */
+    private var from = 0f; private var began = 0L
+    private val longEnough get() = holding && from + (world.uptime() - began) / FULL_MS >= 1f
     fun release(id: Any) {
         if (!down.remove(id)) return
+        if (by == id && longEnough) { share = 1f; let(); full(); after(); return }
         if (by == id) { let(); waiting?.let { waiting = null; if (phase == Phase.COMBINATION && !checking) add(it) } }
         after()
     }

@@ -69,7 +69,7 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
         if (h.label == LEAVE || h.label == OVER) RoostHoldHint(h, { share }, app.pal, { hold(true) }, { hold(false) }) else FireHintItem(h, app.pal) })
     @Composable override fun Draw() {
         val runs = holding || share > 0f
-        LaunchedEffect(runs) { if (!runs) return@LaunchedEffect; var last = -1L; while (isActive) withFrameNanos { t -> if (last >= 0) step(((t - last) / 1_000_000).coerceIn(0, 50)); last = t } }
+        LaunchedEffect(runs) { if (!runs) return@LaunchedEffect; var last = -1L; while (isActive) withFrameNanos { t -> if (last >= 0) step(((t - last) / 1_000_000).coerceIn(0, 1000)); last = t } }
         val b = app.letter(Btn.B)
         Card(when (step) { Step.OLD -> "Your combination"; Step.FIRST -> if (job == Job.CHANGE) "Your new combination" else "Set a combination"; Step.AGAIN -> "Once more" },
             when (step) { Step.OLD -> "Enter it to ${if (job == Job.REMOVE) "remove" else "change"} it. Hold $b to start over."; Step.FIRST -> "Press four to eight buttons: D-pad, letters, L1, R1, L2, R2. Then press Start to confirm. Hold $b to start over or leave."; Step.AGAIN -> "Enter the same again, then press Start to save it. Hold $b to start over." }, content = {

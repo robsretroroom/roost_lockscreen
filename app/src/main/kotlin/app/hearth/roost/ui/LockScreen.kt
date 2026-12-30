@@ -32,7 +32,7 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
     val pal = app.pal; val a = app.animate
     // nothing moves by itself: frames are only asked for while something is held, falls back or starts
     val runs = m.moving || m.phase == Phase.STARTING || m.phase == Phase.DONE
-    if (still == null && !mirror) LaunchedEffect(runs) { if (!runs) return@LaunchedEffect; var last = -1L; while (isActive) withFrameNanos { t -> if (last >= 0) m.step(((t - last) / 1_000_000).coerceIn(0, 50)); last = t } }
+    if (still == null && !mirror) LaunchedEffect(runs) { if (!runs) return@LaunchedEffect; var last = -1L; while (isActive) withFrameNanos { t -> if (last >= 0) m.step(((t - last) / 1_000_000).coerceIn(0, 1000)); last = t } }
     if (still == null && !mirror) LaunchedEffect(m) { while (isActive) { delay(1000); m.second() } }
     // without animations the ring still fills, because it shows how long to hold; everything else changes at once, when it is full
     val awake = m.phase == Phase.DONE || m.phase == Phase.STARTING

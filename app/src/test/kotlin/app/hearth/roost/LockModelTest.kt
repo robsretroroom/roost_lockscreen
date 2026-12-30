@@ -39,6 +39,8 @@ class LockModelTest {
     @Test fun wakingBeginsAnew() { val m = make(); m.down(SOUTH); m.go(500); m.lost(); m.woke(); m.go(2000); assertEquals(0f, m.share); assertEquals(0, w.free) }
     /** Android pauses and resumes the window for a moment, and the button stays with it: the hold goes on. */
     @Test fun aMomentsPauseIsNoWaking() { c.save(mine); val m = make(); m.woke(); w.time += 100; m.down(SOUTH); m.go(500); m.woke(); m.go(450); m.release(SOUTH); assertEquals(Phase.COMBINATION, m.phase); m.tap(UP); m.woke(); assertEquals(1, m.entered) }
+    /** A busy device draws hardly a picture: what counts is how long the button was down. */
+    @Test fun fewPicturesStillCount() { val m = make(); m.down(SOUTH); w.time += 1000; m.step(16); assertEquals(Phase.REST, m.phase); m.release(SOUTH); assertEquals(1, w.free); assertEquals(1, w.left); val n = make(); n.down(SOUTH); w.time += 700; n.release(SOUTH); assertEquals("too short stays too short", 1, w.free) }
     @Test fun aReleaseThatNeverComes() { val m = make(); m.down(SOUTH); m.go(950); assertEquals(1, w.free); m.go(3100); assertEquals("it leaves by itself", 1, w.left) }
     @Test fun theWindowLosesItsButtons() { val m = make(); m.down(SOUTH); m.go(400); m.lost(); m.go(2000); assertEquals(0, w.free); assertEquals(0f, m.share) }
     @Test fun aFingerHoldsToo() { val m = make(); m.press("finger A", Btn.A, w.time); m.go(950); assertEquals(0, w.left); m.release("finger A"); assertEquals(1, w.left) }
