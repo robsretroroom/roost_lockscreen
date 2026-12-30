@@ -17,7 +17,7 @@ public class FakeHearth extends ContentProvider {
         Bundle b = new Bundle(); b.putInt("format", 1); b.putString("id", "1"); b.putString("title", "Lantern Valley"); b.putString("system", "snes"); b.putLong("lastPlayed", System.currentTimeMillis() - 3600000);
         java.util.ArrayList<String> l = new java.util.ArrayList<>(); l.add(getContext().getPackageName()); b.putStringArrayList("packages", l);
         if (Settings.Global.getInt(getContext().getContentResolver(), "roost_test_card", 1) == 1) b.putBoolean("card", true);
-        b.putParcelable("play", PendingIntent.getActivity(getContext(), 0, new Intent(getContext(), SmallScreen.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        b.putParcelable("play", PendingIntent.getActivity(getContext(), 0, new Intent(getContext(), SmallScreen.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return b;
     }
     @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }
