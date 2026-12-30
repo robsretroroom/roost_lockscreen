@@ -71,12 +71,15 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null)
     }
 }
 
+private const val UNLOCK = "Hold to unlock"; private const val PLAY = "Hold to play"; private const val OVER = "Hold to start over"
+private val HELD = mapOf(UNLOCK to Btn.A, PLAY to Btn.X, OVER to Btn.B)
 /** What is held here, in the order of every bar. */
 @Composable
 private fun Bar(app: App, m: LockModel, mod: Modifier, uptime: () -> Long) {
-    val l = when (m.phase) { Phase.COMBINATION -> listOf(Btn.B to "Hold to start over"); else -> listOfNotNull(Btn.A to "Hold to unlock", if (m.canPlay) Btn.X to "Hold to play" else null) }
+    // while the bar changes it can still ask for a hint it had a moment ago, so each word says by itself whose it is
+    val l = when (m.phase) { Phase.COMBINATION -> listOf(Btn.B to OVER); else -> listOfNotNull(Btn.A to UNLOCK, if (m.canPlay) Btn.X to PLAY else null) }
     val hints = l.map { (b, w) -> FireHint(app.letter(b), w, priority = 0) }
-    FireBottomBar(app.pal, hints, mod, side = app.side, item = { h -> val b = l[hints.indexOfFirst { it.label == h.label }].first
+    FireBottomBar(app.pal, hints, mod, side = app.side, item = { h -> val b = HELD[h.label] ?: return@FireBottomBar
         key(b) { RoostHoldHint(h, { if (m.which == b) m.share else 0f }, app.pal, { m.press("finger $b", b, uptime()) }, { m.release("finger $b") }) } })
 }
 
