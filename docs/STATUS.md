@@ -13,6 +13,10 @@ Three things about rows that Hearth sets don't follow the guide yet. Each gets a
 - **"About this setting"** says why the row is locked and where to change it, for example: "Set in Hearth: Match Hearth is on, so the theme comes from Hearth. Turn Match Hearth off on the
   Hearth page to choose here."
 
+Paul's wish of 30 December 2026, **waits for the guide**:
+- **A sound when the screen goes off.** The guide's sounds for Roost don't name one, and `Power` is only for power off and reboot. The guide chat has to say which sound, and whether it plays over a
+  running game or video. Idea from here: `Back`, only while Roost is on, off with "Interface sounds". To be tried on the G2: whether it is heard in full before the device sleeps.
+
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
   the log (Settings, System) *before* he restarts. Since rc2 Roost checks after unlocking whether the buttons reach the open app, and the log names the controllers Android sees.
