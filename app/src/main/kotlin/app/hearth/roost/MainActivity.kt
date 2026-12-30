@@ -18,9 +18,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.hearth.roost.firelight.FireController
 import app.hearth.roost.firelight.FireMode
+import app.hearth.roost.firelight.FireSound
 import app.hearth.roost.firelight.FireSounds
 import app.hearth.roost.ui.*
-import app.hearth.roost.ui.roost.RoostSplashSound
 import kotlinx.coroutines.flow.collectLatest
 
 /** The one window: turns keys, sticks and what Android says into Roost's own words. */
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         device.pick = { f -> picked = f; runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).let { it.hide(WindowInsetsCompat.Type.systemBars()); it.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
-        FireController.start(this); FireSounds.init(applicationContext); if (!app.s.setupDone) RoostSplashSound.init(applicationContext)
+        FireController.start(this); FireSounds.init(applicationContext, if (app.s.setupDone) null else FireSound.SplashRoost)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { if (app.splash) app.endSplash() else app.touch { app.sounds.back(); app.top?.back() } } })
         if (app.stack.isEmpty()) { app.start(); Crash.take(application)?.let { app.show(CrashScreen(app, it)) } }
         app.link.applySound()
@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) { snapshotFlow { if (!app.following && app.s.theme == "Follow system") null else app.pal.mode }.collectLatest { m -> runCatching { splashScreen.setSplashScreenTheme(when (m) { null -> R.style.Theme_Roost_StartFollow; FireMode.Light -> R.style.Theme_Roost_StartLight; FireMode.Amoled -> R.style.Theme_Roost_StartAmoled; else -> R.style.Theme_Roost }) } } }
         }
     }
-    override fun onResume() { super.onResume(); app.stillAndroid = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f; app.link.ask(applicationContext); app.back() }
+    override fun onResume() { super.onResume(); (application as RoostApp).recents(); app.stillAndroid = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f; app.link.ask(applicationContext); app.back() }
     override fun onDestroy() { if (device.window === this) { device.window = null; device.askNotes = null; device.pick = null }; super.onDestroy() }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) app.touched = true; return super.dispatchTouchEvent(e) }

@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.Density
 import app.hearth.roost.firelight.*
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.*
-import app.hearth.roost.ui.roost.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -31,16 +30,16 @@ class FitTest : Shots() {
         rule.setContent { CompositionLocalProvider(LocalClock provides ("10:47 PM" to 100), LocalNow provides t) { LockScreen(app, m, { 0 }, still = null) } }; settle()
         val card = rule.onNodeWithTag("card", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot; val screen = rule.onRoot().fetchSemanticsNode().boundsInRoot; assertTrue("the card is there", card.right <= screen.right - 27 * u); var widest = 0f; var highest = 0f
         for (h in 0..11) for (min in 0..59 step if (words) 1 else 5) { if (words && min % 5 !in setOf(0, 1, 4)) continue; cal.timeInMillis = NOW; cal.set(java.util.Calendar.HOUR_OF_DAY, h + 12); cal.set(java.util.Calendar.MINUTE, min); rule.runOnUiThread { t = cal.timeInMillis }; rule.waitForIdle()
-            val n = rule.onNodeWithTag("clock", useUnmergedTree = true); val b = n.fetchSemanticsNode().boundsInRoot; val l = n.text(); val say = l.layoutInput.text.text; val wide = (0 until l.lineCount).maxOf { l.getLineRight(it) }; widest = maxOf(widest, wide); highest = maxOf(highest, b.height)
+            val n = rule.onNodeWithTag("clock", useUnmergedTree = true).onChildAt(1); val b = n.fetchSemanticsNode().boundsInRoot; val l = n.text(); val say = l.layoutInput.text.text; val wide = (0 until l.lineCount).maxOf { l.getLineRight(it) }; widest = maxOf(widest, wide); highest = maxOf(highest, b.height)
             assertTrue("$say is cut off: $wide in ${b.width}", wide <= b.width + 1); assertEquals(say, if (words) say.lines().size else 1, l.lineCount); assertTrue("$say touches the card: ${b.left + wide} of ${card.left}", b.left + wide <= card.left - 12 * u)
-            val day = rule.onNodeWithTag("day", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot; assertTrue("$say reaches the header", day.top >= 56 * u); assertTrue("$say reaches the bar", b.bottom <= screen.bottom - 56 * u); assertTrue(day.bottom <= b.top + 1) }
+            val day = rule.onNodeWithTag("clock", useUnmergedTree = true).onChildAt(0).fetchSemanticsNode().boundsInRoot; assertTrue("$say reaches the header", day.top >= 56 * u); assertTrue("$say reaches the bar", b.bottom <= screen.bottom - 56 * u); assertTrue(day.bottom <= b.top + 1) }
         println("CLOCK words=$words widest ${widest / u} of ${(card.left / u) - 28}, highest ${highest / u}") }
     @Test fun everyTimeInWordsBesideTheCard() = clock(true)
     @Test fun everyTimeInNumbersBesideTheCard() = clock(false)
     @Test @Config(qualifiers = "w960dp-h540dp-land-mdpi") fun everyTimeOnTheG2() = clock(true)
 
     // ---- the ring ----
-    @Test fun theRingIsAsDecided() { assertEquals(52f, RoostHoldSpec.RING.value); assertEquals(3f, RoostHoldSpec.THICK.value); assertEquals(900f, LockModel.FULL_MS); assertEquals(300f, LockModel.EMPTY_MS); assertEquals(72f, RoostClockSpec.WORDS.value); assertEquals(140f, RoostClockSpec.NUMBERS.value) }
+    @Test fun theRingIsAsDecided() { assertEquals(52f, FireHoldSpec.RING.value); assertEquals(3f, FireHoldSpec.THICK.value); assertEquals(900f, LockModel.FULL_MS); assertEquals(300f, LockModel.EMPTY_MS); assertEquals(72f, FireType.CLOCK_WORDS.value); assertEquals(140f, FireType.CLOCK_NUMBERS.value) }
     /** A finger on the hint holds it as the button does. */
     @Test fun aFingerOnTheHint() { make(); val w = PlayLock(keeper.combination); val m = LockModel(w, keeper.combination, null, null, false); w.time += 100; show { LockScreen(app, m, { w.time }) }; /* the bar measures its hints once beforehand, without placing them: the one on the screen counts */ val all = rule.onAllNodes(hasContentDescription("A, Hold to unlock"), useUnmergedTree = true); val nodes = all.fetchSemanticsNodes(); val hint = all[nodes.indexOfFirst { it.layoutInfo.isPlaced }]
         rule.mainClock.autoAdvance = false; hint.performTouchInput { down(center) }; settle(500); assertTrue("${m.share}", m.share in 0.3f..0.9f); hint.performTouchInput { up() }; settle(600); assertEquals(0f, m.share); hint.performTouchInput { down(center) }; settle(1200); assertEquals(LockModel.Phase.DONE, m.phase); assertEquals(1, w.free); hint.performTouchInput { up() }; settle(100); assertEquals(1, w.left) }
@@ -75,7 +74,7 @@ class FitTest : Shots() {
 
     // ---- the rules ----
     @Test fun everyListHasItsFade() { val scroll = Regex("""\.(verticalScroll|horizontalScroll|scrollable)\(|\b(LazyColumn|LazyRow|LazyVerticalGrid)\("""); val fade = Regex("""\.(fireListFade|fireSideFade|fireEdgeFade)\("""); val bad = sources.flatMap { f -> f.readLines().mapIndexedNotNull { i, l -> if (scroll.findAll(l).count() > fade.findAll(l).count()) "${f.name}:${i + 1}" else null } }; assertTrue(bad.joinToString("\n"), bad.isEmpty()) }
-    /** Sizes of text and colours come from the kit; Roost's own stand in ui/roost, each file marked for kit 38. */
-    @Test fun nothingOfItsOwnOutsideRoost() { val own = sources.filter { "/ui/roost/" !in it.path }; val bad = own.flatMap { f -> f.readLines().mapIndexedNotNull { i, l -> if (Regex("""\b[0-9.]+f?\.sp\b|Color\(0x""").containsMatchIn(l) && "0xFF2A1B06" !in l) "${f.name}:${i + 1} $l" else null } }; assertTrue(bad.joinToString("\n"), bad.isEmpty()); val mine = sources - own.toSet(); assertTrue(mine.size >= 5); assertTrue(mine.all { "// moves to kit 38" in it.readText() })
-        assertTrue("never blurred while it is drawn", sources.none { ".blur(" in it.readText() }); assertTrue("no other app's logo stands for Roost", sources.none { Regex("""FireMark\(|FireBrand\(|FireDimMark\(""").containsMatchIn(it.readText()) }) }
+    /** Every size of text and every colour comes from the kit. */
+    @Test fun nothingOfItsOwn() { val bad = sources.flatMap { f -> f.readLines().mapIndexedNotNull { i, l -> if (Regex("""\b[0-9.]+f?\.sp\b|Color\(0x""").containsMatchIn(l) && "0xFF2A1B06" !in l) "${f.name}:${i + 1} $l" else null } }; assertTrue(bad.joinToString("\n"), bad.isEmpty()); assertFalse("the kit has them now", File("src/main/kotlin/app/hearth/roost/ui/roost").exists())
+        assertTrue("never blurred while it is drawn", sources.none { ".blur(" in it.readText() }); assertEquals("Hearth's logo only stands for Hearth", 1, sources.sumOf { Regex("""FireApp\.(Hearth|Cauldron|Ember|Wildfire|Skewer|Woodpile)""").findAll(it.readText()).count() }) }
 }

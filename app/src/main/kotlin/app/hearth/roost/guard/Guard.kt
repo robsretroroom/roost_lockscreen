@@ -11,6 +11,7 @@ enum class Off(val title: String, val words: String) {
     NOT_DRAWN("Roost turned itself off", "Its lockscreen didn’t show within five seconds."),
     ROOT("Roost turned itself off", "It has no root access any more. Allow it in Magisk."),
     OVERLAY("Roost turned itself off", "“Display over other apps” is not allowed any more."),
+    STOPPED("Roost turned itself off", "It was stopped twice within five minutes."),
     PIN("Roost is off", "Android has a PIN, pattern or password. Roost leaves that alone."),
 }
 /** Why Roost can't be turned on. */
@@ -40,6 +41,8 @@ interface World {
     fun tell(title: String, text: String)
     /** Starts or stops the service that listens for the screen. */
     fun listen(on: Boolean)
+    /** Turns the part that keeps the Home button still on or off, beside whatever else is on. False: it couldn't. */
+    fun homeKey(on: Boolean): Boolean
     /** When Roost crashed or stopped answering, as Android remembers it. */
     fun exits(): List<Long>
     /** How long the device has been running, sleep included. */
@@ -50,7 +53,7 @@ interface World {
  * Nobody gets locked out: this alone turns Roost on and off, notes how Android's lockscreen was and puts it back, and counts crashes. Every
  * function may ask for root and take a moment, so none of them runs on the main thread, except [crashed].
  */
-class Guard(private val file: File, val root: Root, val blocker: Blocker, private val world: World, private val log: Log) {
+class Guard(private val file: File, val root: Root, val blocker: Blocker, private val world: World, private val log: Log, private val stay: Stay? = null, private val app: String = "app.hearth.roost") {
     @Volatile var state: GuardState = read(); private set
     /** Told after every change. */
     @Volatile var changed: () -> Unit = {}
@@ -67,7 +70,14 @@ class Guard(private val file: File, val root: Root, val blocker: Blocker, privat
         // a note that is there already is the true one: what Android says now may be Roost's own doing
         keep(state.copy(before = state.before.ifEmpty { if (was) "off" else "on" }))
         if (!was && !root.setLockDisabled(true)) { restore(); return Refusal.LOCK }
-        keep(state.copy(on = true, crashes = emptyList(), since = world.now(), why = "", owed = false)); world.listen(true); log.add("Turned on. Android’s lockscreen was ${state.before}"); return null
+        keep(state.copy(on = true, crashes = emptyList(), since = world.now(), why = "", owed = false)); world.listen(true); settle(); log.add("Turned on. Android’s lockscreen was ${state.before}"); return null
+    }
+
+    /** What is needed beside the service while Roost is on, once root answers: the helper, and the part that keeps Home still. */
+    @Synchronized fun settle() {
+        if (!state.on) return
+        stay?.start(state.before)
+        if (!world.homeKey(true) && !(root.mayTurnService(app) && world.homeKey(true))) log.add("The Home button can’t be kept still")
     }
 
     /** Puts Android's lockscreen back as it was. False when there is no root for it: then the note stays for the next time. */
@@ -80,6 +90,7 @@ class Guard(private val file: File, val root: Root, val blocker: Blocker, privat
 
     /** Frees everything, puts Android's lockscreen back, and says so unless the player did it himself. */
     @Synchronized fun turnOff(why: Off): Boolean {
+        stay?.stop(); world.homeKey(false)
         val was = state.on; keep(state.copy(on = false, why = if (why == Off.USER) "" else why.name))
         val free = blocker.free(); val back = restore(); world.listen(false); log.add("Turned off: ${why.name.lowercase()}")
         if (was && why != Off.USER || !free || !back) world.tell(why.title, listOf(why.words, when { !back -> "Android’s lockscreen could not be brought back, because root is gone. Allow Roost in Magisk, then open Roost."; why != Off.USER -> "Android’s lockscreen is back as it was."; else -> "" }, if (free) "" else "If Home doesn’t work, restart the device.").filter { it.isNotEmpty() }.joinToString(" "))
@@ -93,6 +104,7 @@ class Guard(private val file: File, val root: Root, val blocker: Blocker, privat
     /** Whenever Roost's process begins: after two crashes within five minutes it turns itself off. What was owed is made good. */
     @Synchronized fun atStart() {
         if (blocker.wasEnded()) { log.add("Roost hung and was ended by the watcher"); crashed() }
+        if (stay?.gaveUp() == true && state.on) { log.add("Stopped twice within five minutes"); turnOff(Off.STOPPED); return }
         if (state.on) { val all = near(state.crashes + world.exits()); keep(state.copy(crashes = all)); if (all.size >= 2) { turnOff(Off.CRASHED); return }; if (world.secure()) { turnOff(Off.PIN); return } }
         else if (state.owed && !world.secure()) { if (restore()) world.tell("Android’s lockscreen is back", "Roost has root access again and put it back as it was.") }
     }

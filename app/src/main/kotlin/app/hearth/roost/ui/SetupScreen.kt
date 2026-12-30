@@ -11,7 +11,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.hearth.roost.firelight.*
-import app.hearth.roost.ui.roost.RoostSetupMark
 
 /** The first start: four steps. Android's own lockscreen stays on until the last one has shown that Roost opens. */
 @Stable
@@ -63,9 +62,9 @@ class SetupScreen(app: App) : Layer(app, "") {
         "done" -> finish()
         "skip" -> if (app.guard.on) app.turn(false) { finish() } else finish()
     } }
-    /** The splash once, and then the tour by itself, as in the other apps. */
+    /** The splash each time the setup is finished and "Try it now" has worked, and after the first time the tour by itself, as in the other apps. */
     private fun finish() {
-        val splash = worked && !again && app.animate
+        val splash = worked && app.animate
         app.change { it.copy(setupDone = true, setupStep = 0) }; app.goHome(); app.stack.removeAll { it is SetupScreen }
         val after = { app.tourWhenNew(); app.updates.automatic() }
         if (splash) { app.afterSplash = after; app.splash = true; app.sounds.splash() } else after()
@@ -88,8 +87,7 @@ class SetupScreen(app: App) : Layer(app, "") {
         LaunchedEffect(app.grants) { look() }
         Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) {
             Strip()
-            // the kit knows no rooster: it gets Roost's own logo, and FireApp.Hearth only fills a place nothing is drawn from
-            FireSetupFrame(FireApp.Hearth, pal, l.map { it.word }, i, title(), Modifier.weight(1f), text(), compact = app.narrow, animate = app.animate, hints = hintsOf(this@SetupScreen), bar = app.showsHints, mark = { flame -> RoostSetupMark(pal, flame, app.animate) }, content = {
+            FireSetupFrame(FireApp.Roost, pal, l.map { it.word }, i, title(), Modifier.weight(1f), text(), compact = app.narrow, animate = app.animate, hints = hintsOf(this@SetupScreen), bar = app.showsHints, content = {
                 if (step != Step.READY || app.grants.ready) Column(Modifier.weight(1f, false).wider().fireListFade(scroll).verticalScroll(scroll).padding(vertical = 8.dp, horizontal = FireSpec.EDGE), Arrangement.spacedBy(12.dp)) { when (step) {
                     Step.WELCOME -> { if (app.link.there) { Row("match", "Match Hearth", "Theme, accent and sound volume come from Hearth", app.s.matchHearth); Row("layout", "Use Hearth’s button layout", "The same button confirms in both", app.s.hearthButtons) }
                         if (asksButton) { val sub = if (app.s.confirmLetter.isNotEmpty()) "${app.letters.value}. Press to change" else "Press here, then press the button you use to confirm"
@@ -116,7 +114,7 @@ class SetupScreen(app: App) : Layer(app, "") {
     }
     @Composable private fun Row(id: String, title: String, sub: String, on: Boolean?) { val pal = app.pal; val lit = lit(id); val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().follow(this, id).fireFocus(lit, FireFocusKind.Grow, FireSpec.CARD_RADIUS, pal, app.animate).clip(shape).fireFocusFill(lit, pal, shape, app.animate, Modifier.fireGlass(pal, shape)).item(this, id, title).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Txt(title, FireType.LIST_NAME, fireInk(lit, pal.onFocus, pal.text, app.animate), weight = FontWeight.SemiBold); Txt(sub, FireType.SMALL, fireInk(lit, pal.onFocusSub, pal.sub, app.animate), lines = 2) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Txt(title, FireType.SETUP_CHOICE, fireInk(lit, pal.onFocus, pal.text, app.animate), weight = FontWeight.SemiBold); Txt(sub, FireType.SMALL, fireInk(lit, pal.onFocusSub, pal.sub, app.animate), lines = 2) }
             if (on != null) FireSwitch(on, pal, onFocusFill = lit) } }
     /** Two cards beside each other and equally high; under each other on a phone. */
     @Composable private fun Cards(content: @Composable (Modifier) -> Unit) {

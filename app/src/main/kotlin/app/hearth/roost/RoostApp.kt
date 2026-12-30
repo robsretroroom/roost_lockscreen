@@ -30,13 +30,18 @@ class RoostApp : Application() {
         super.onCreate(); val dir = File(filesDir, "guard")
         log = Log(File(filesDir, "log.txt")); device = AndroidDevice(this); val root = Root { c, t -> shell.run(c, t) }
         combination = Combination(File(filesDir, "combination.json"))
-        guard = Guard(File(filesDir, "guard.json"), root, Blocker(dir, root, log, { android.os.Process.myPid() }, beats = beats), AndroidWorld(this), log)
+        guard = Guard(File(filesDir, "guard.json"), root, Blocker(dir, root, log, { android.os.Process.myPid() }, beats = beats), AndroidWorld(this), log, Stay(dir, packageName, root, log) { android.os.Process.myPid() }, packageName)
         Crash.watch(this); locker = Locker(this)
         app = App(device, Store(filesDir), filesDir, locker)
-        guard.changed = { main.post { locker.guardChanged() } }
+        guard.changed = { main.post { locker.guardChanged(); recents() } }; ended()
         worker.execute { guard.atStart(); if (guard.state.on) main.post { LockService.start(this); locker.warm() } }
         app.link.ask(this)
     }
+    /** While Roost is on it has no card in the recent apps: closing that would end the lockscreen. */
+    fun recents() { runCatching { getSystemService(ActivityManager::class.java).appTasks.forEach { if (it.taskInfo?.baseIntent?.component?.className == MainActivity::class.java.name) it.setExcludeFromRecents(guard.state.on) } } }
+    /** Why Roost's process ended the last time, as Android remembers it: once in the log. */
+    private fun ended() { runCatching { val e = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return; val p = getSharedPreferences("ended", 0); if (p.getLong("at", 0) == e.timestamp) return; p.edit().putLong("at", e.timestamp).apply()
+        log.add("Roost ended before, at ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(e.timestamp))}: " + when (e.reason) { ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> "it was stopped"; ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> "it crashed"; ApplicationExitInfo.REASON_ANR -> "it didn’t answer"; ApplicationExitInfo.REASON_LOW_MEMORY -> "the memory was full"; ApplicationExitInfo.REASON_SIGNALED -> "signal ${e.status}"; else -> "reason ${e.reason}" }) } }
     /** [given] and [running]: the tests on a real Android put their own in here. */
     companion object { @Volatile var given: Shell? = null; @Volatile var running: Long? = null }
 }
@@ -48,6 +53,7 @@ class AndroidWorld(private val app: RoostApp) : World {
     override fun overlay() = app.device.hasOverlay()
     override fun tell(title: String, text: String) = Notes.tell(app, title, text)
     override fun listen(on: Boolean) { app.main.post { if (on) LockService.start(app) else app.stopService(Intent(app, LockService::class.java)) } }
+    override fun homeKey(on: Boolean) = HomeKeyService.turn(app, on)
     override fun running() = RoostApp.running ?: android.os.SystemClock.elapsedRealtime()
     override fun exits(): List<Long> = runCatching { app.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 12).filter { it.reason == ApplicationExitInfo.REASON_CRASH || it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE || it.reason == ApplicationExitInfo.REASON_ANR }.map { it.timestamp } }.getOrDefault(emptyList())
 }

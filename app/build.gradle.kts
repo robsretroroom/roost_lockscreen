@@ -48,8 +48,8 @@ android {
         applicationId = "app.hearth.roost"
         minSdk = 31
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "2").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc2"
+        versionCode = (System.getenv("VERSION_CODE") ?: "3").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc3"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         buildConfigField("String", "GITHUB_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "robsretroroom/roost_lockscreen"}\"")
         // whose look, buttons and last game Roost follows

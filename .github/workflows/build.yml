@@ -133,18 +133,23 @@ jobs:
   # The lockscreen on a real Android 15 with root: the screen goes off and on, Home is pressed, root goes away
   device:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # tests: DeviceTest and two restarts. lockout: Roost killed, hanging, without root and force-stopped, tools/lockout-test.sh
+      matrix: { part: [tests, lockout] }
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the Firelight kit
         run: git submodule update --init firelight_kit
       - name: Which tests
         id: which
-        env: { MESSAGE: "${{ github.event.head_commit.message }}" }
+        env: { MESSAGE: "${{ github.event.head_commit.message }}", PART: "${{ matrix.part }}" }
         run: |
           only=$(printf '%s' "$MESSAGE" | grep -oP '\[only \K\w+(?=\])' | head -1 || true)
           if [ -z "$only" ]; then echo "run=yes" >> "$GITHUB_OUTPUT"
-          elif [ -f "app/src/androidTest/kotlin/app/hearth/roost/$only.kt" ]; then { echo "args=-Pandroid.testInstrumentationRunnerArguments.class=app.hearth.roost.$only"; echo "run=yes"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
+          elif [ "$only" = lockout ]; then { [ "$PART" = lockout ] && echo "run=yes" || echo "run=no"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
+          elif [ "$PART" = tests ] && [ -f "app/src/androidTest/kotlin/app/hearth/roost/$only.kt" ]; then { echo "args=-Pandroid.testInstrumentationRunnerArguments.class=app.hearth.roost.$only"; echo "run=yes"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
           else { echo "run=no"; echo "only=yes"; } >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-java@v5
         if: steps.which.outputs.run == 'yes'
@@ -173,9 +178,9 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           disable-animations: false
-          script: tools/on-android.sh ${{ steps.which.outputs.args }} && tools/restart-test.sh
+          script: ${{ matrix.part == 'lockout' && 'tools/lockout-test.sh' || format('tools/on-android.sh {0} && tools/restart-test.sh', steps.which.outputs.args) }}
       - name: Every test class has run
-        if: always() && steps.which.outputs.run == 'yes' && steps.which.outputs.only != 'yes'
+        if: always() && steps.which.outputs.run == 'yes' && steps.which.outputs.only != 'yes' && matrix.part == 'tests'
         run: python3 tools/tests-ran.py app/src/androidTest/kotlin app/build/outputs/androidTest-results/connected
       - name: What went wrong
         if: failure()

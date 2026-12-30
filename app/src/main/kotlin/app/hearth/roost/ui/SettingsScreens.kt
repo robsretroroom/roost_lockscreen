@@ -24,8 +24,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.hearth.roost.BuildConfig
 import app.hearth.roost.firelight.*
-import app.hearth.roost.ui.roost.RoostMark
-import app.hearth.roost.ui.roost.RoostSpec
 
 /** One row of a settings page. [about] is the text of the panel "About this setting": it never scrolls, so a test measures each one. */
 class SetRow(val id: String, val title: String, val about: String, val sub: String? = null, val value: String? = null, val on: Boolean? = null, val locked: Boolean = false, val head: String? = null, val opens: Boolean = true, val press: () -> Unit)
@@ -36,7 +34,7 @@ fun App.settingsPages(): List<SetPage> {
     val s = s; val byHearth = following; val volume = link.volume
     fun flip(id: String, title: String, sub: String?, about: String, on: Boolean, head: String? = null, locked: Boolean = false, set: (Boolean) -> Unit) = SetRow(id, title, about, sub, on = on, head = head, locked = locked) { set(!on) }
     fun locked(): () -> Unit = { say("Hearth sets this. See Settings, Hearth", null) }
-    val lock = SetPage("Lockscreen", FireCardSpec(FireIcons.moon, "Lockscreen", if (guard.on) "On, with the time in ${if (s.words) "words" else "numbers"}" else "Off", logo = { p -> RoostMark(p, RoostSpec.CARD_MARK) }), listOfNotNull(
+    val lock = SetPage("Lockscreen", FireCardSpec(FireIcons.moon, "Lockscreen", if (guard.on) "On, with the time in ${if (s.words) "words" else "numbers"}" else "Off", mark = FireApp.Roost), listOfNotNull(
         flip("on", "Roost", if (guard.on) "Android’s own lockscreen is off" else if (grants.pin) "Android has a PIN, pattern or password" else whyOff ?: "Android’s own lockscreen stays as it is", "On, Roost shows each time the device wakes, in place of Android’s own lockscreen. Off puts Android’s back as it was.", guard.on, "Roost") { v -> turn(v) },
         SetRow("try", "Try it now", "Shows your lockscreen once, as it is set here. Nothing on the device changes by it.", "Shows it once", opens = false) { tryIt() },
         SetRow("remove", "Before you uninstall Roost", "Turn Roost off first. Uninstalling can’t bring Android’s lockscreen back, only Roost can.", "Turn it off here first", opens = false) { say("Turn Roost off first, then uninstall it", null) },
@@ -44,7 +42,7 @@ fun App.settingsPages(): List<SetPage> {
         flip("game", "Last played game", "From Hearth", "Shows the game you played last, and ${letter(Btn.X)} goes back to it. While a game is still open, ${letter(Btn.X)} is hidden, so nothing unsaved gets lost.", s.lastGame, "Game") { v -> change { it.copy(lastGame = v) } },
         SetRow("image", "Choose an image", "Your own picture behind the lockscreen. Roost keeps a copy, so it stays when you move or delete the picture.", if (s.wallpaper.isEmpty()) "Using the background of the theme" else "Custom image in use", head = "Background") { chooseWallpaper() },
         if (s.wallpaper.isNotEmpty()) SetRow("noimage", "Remove image", "Brings the background of the theme back. Your own picture stays where it is.", opens = false) { sounds.back(); useWallpaper("") } else null,
-        if (s.wallpaper.isNotEmpty()) SetRow("blur", "Background blur", "Softens your custom background image, as in Hearth. At 0 it is sharp.", "Softens your custom background image", value = if (s.bgBlur == 0) "Off" else "${s.bgBlur}") { show(SliderWindow(this, "Background blur", s.bgBlur, 30, 1, "") { v -> change { it.copy(bgBlur = v) }; loadPicture() }) } else null,
+        if (s.wallpaper.isNotEmpty()) SetRow("blur", "Background blur", "Softens your custom background image, as in Hearth. At 0 it is sharp.", "Softens your custom background image", value = if (link.blur != null) "Set in Hearth" else if (s.bgBlur == 0) "Off" else "${s.bgBlur}", locked = link.blur != null, press = if (link.blur != null) locked() else ({ show(SliderWindow(this, "Background blur", s.bgBlur, FirePictureSpec.BLUR_MAX, 1, "") { v -> change { it.copy(bgBlur = v) }; loadPicture() }) })) else null,
     ))
     val set = hasCombination
     val combination = SetPage("Button combination", FireCardSpec(FireIcons.lock, "Combination", if (set) "Your buttons unlock" else "Off"), listOfNotNull(
@@ -53,10 +51,10 @@ fun App.settingsPages(): List<SetPage> {
         if (set) SetRow("drop", "Remove the combination", "Asks for it once more. After that, holding a button is enough.") { show(CombinationWindow(this, CombinationWindow.Job.REMOVE)) } else null,
         SetRow("limits", "No real security", "It keeps casual users out, and is no real security: your files are not encrypted by it, and a computer still reaches them.", "It keeps casual users out", head = "Good to know", opens = false) { say("It keeps casual users out, and is no real security", null) },
         SetRow("forgot", "If you forget it", "After five wrong tries a clock starts. After ten minutes with the screen on, Roost unlocks and removes the combination.", "Roost opens after ten minutes", opens = false) { say("After five wrong tries Roost opens in ten minutes", null) },
-        SetRow("home", "Home and recent apps", "While the combination is asked for, Home, recent apps and notifications are blocked. The power menu always works, and a restart frees all.", "Blocked until you unlock", opens = false) { say("The power menu always works", null) },
+        SetRow("home", "Home and recent apps", "While Roost is locked, with or without a combination, Home, recent apps and notifications do nothing. The power menu always works, a restart frees all.", "They do nothing until you unlock", opens = false) { say("The power menu always works", null) },
     ))
     val hearthRows = if (!link.there) listOf(SetRow("none", "Hearth is not on this device", "Hearth is the launcher of the Firelight family. With it on the device, Roost can take over its look, its buttons and its volume, and show your last game.", "Roost works without it", opens = false) { say("Hearth is not installed", null) }) else listOf(
-        flip("match", "Match Hearth", "Look and volume from Hearth", "While this is on, theme, accent colour and sound volume are set in Hearth. Roost’s own choices stay saved.", s.matchHearth, "Look") { v -> change { it.copy(matchHearth = v) }; link.applySound() },
+        flip("match", "Match Hearth", "Look and volume from Hearth", "While this is on, theme, accent colour, sound volume and background blur are set in Hearth. Roost’s own choices stay saved.", s.matchHearth, "Look") { v -> change { it.copy(matchHearth = v) }; link.applySound(); loadPicture() },
         flip("layout", "Use Hearth’s button layout", "The same button confirms in both", "The button that confirms in Hearth confirms here too, with the letter that is printed on it.", s.hearthButtons, "Buttons") { v -> change { it.copy(hearthButtons = v) } },
     )
     val hearthPage = SetPage("Hearth", FireCardSpec(FireIcons.home, "Hearth", if (link.there) "Look and buttons" else "Not on this device", mark = FireApp.Hearth), hearthRows)
@@ -80,7 +78,7 @@ fun App.settingsPages(): List<SetPage> {
         flip("auto", FireUpdateWords.AUTOMATIC, FireUpdateWords.AUTOMATIC_SUB, "When you open Roost and it has not looked for a day. A message says when there is something new.", s.autoUpdate) { v -> change { it.copy(autoUpdate = v) } },
         flip("tests", FireUpdateWords.TEST_VERSIONS, FireUpdateWords.TEST_VERSIONS_SUB, "Test versions come earlier and may still have faults.", s.tests) { v -> change { it.copy(prerelease = v) } },
         SetRow("changes", "What changed", "What is new in the version that is installed.") { changesText()?.let { show(ChangesWindow(this, it)) } },
-        SetRow("root", "Root access", "For Android’s own lockscreen, for blocking Home while a combination is asked for, and to see which app is open. Nothing else.", value = when (grants.root) { true -> "Allowed"; false -> "Not allowed"; null -> "Ask" }, head = "Access") { askRoot(true) { r -> if (!r) say("No root access. Allow Roost in Magisk", false) else say("Root access is there") } },
+        SetRow("root", "Root access", "For Android’s lockscreen, for keeping Home still, for starting Roost again when the device stopped it, and to see which app is open. Nothing else.", value = when (grants.root) { true -> "Allowed"; false -> "Not allowed"; null -> "Ask" }, head = "Access") { askRoot(true) { r -> if (!r) say("No root access. Allow Roost in Magisk", false) else say("Root access is there") } },
         SetRow("over", "Display over other apps", "Lets the lockscreen come up when the screen goes off. Android asks on its own page.", value = allowed(grants.overlay)) { device.askOverlay() },
         SetRow("notes", "Notifications", "Roost tells you when it turned itself off, and why. Android also shows one while Roost is on.", value = allowed(grants.notes)) { device.askNotifications() },
         SetRow("install", "Install apps", "Only for new versions of Roost. Android still asks before each one.", value = allowed(grants.install)) { device.askInstall() },
@@ -151,10 +149,10 @@ class LicencesScreen(app: App, private val l: List<FireLicence>) : Layer(app, "l
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).padding(bottom = 12.dp).fillMaxWidth().card(app).padding(8.dp).fireListFade(sc).verticalScroll(sc), Arrangement.spacedBy(2.dp)) { l.forEachIndexed { i, x -> FireSettingRow(x.name, pal, lit("l:$i"), row(i), sub = x.licence, animate = app.animate) { FireSettingValue("", pal, lit("l:$i")) } } }
                 if (app.showsHints) HintBar(this@LicencesScreen, hintsOf(this@LicencesScreen)) } }
         else Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) { Strip()
-            FireLicences(FireApp.Hearth, l, shown, pal, Modifier.weight(1f), app.side, app.animate, { Clock() }, { row(it) }, hintsOf(this@LicencesScreen), "Settings", text, { app.touch { app.sounds.back(); app.close(this@LicencesScreen) } }, lit("back"), Modifier.item(this@LicencesScreen, "back"), bar = app.showsHints) } }
+            FireLicences(FireApp.Roost, l, shown, pal, Modifier.weight(1f), app.side, app.animate, { Clock() }, { row(it) }, hintsOf(this@LicencesScreen), "Settings", text, { app.touch { app.sounds.back(); app.close(this@LicencesScreen) } }, lit("back"), Modifier.item(this@LicencesScreen, "back"), bar = app.showsHints) } }
 }
 
-/** The first page: Roost has no other. The kit draws no logo on it, so [FireApp.Hearth] only fills a place. */
+/** The first page: Roost has no other. */
 @Stable
 class SettingsHome(app: App) : Layer(app, "card:0") {
     private val grid = ScrollState(0)
@@ -166,7 +164,7 @@ class SettingsHome(app: App) : Layer(app, "card:0") {
     @Composable override fun Draw() { val pal = app.pal; val pages = app.settingsPages()
         LaunchedEffect(focus.at, grid.maxValue) { val i = focus.at.drop(5).toIntOrNull() ?: return@LaunchedEffect; val col = if (app.narrow) 2 else 3; val r = i / col; val last = 5 / col; val to = if (r == 0) 0 else if (r == last) grid.maxValue else grid.maxValue / 2; if (app.animate) grid.animateScrollTo(to) else grid.scrollTo(to) }
         Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) { Strip()
-            FireSettingsHome(FireApp.Hearth, "Roost", pages.take(3).map { it.card!! }, pal, if (app.top === this@SettingsHome) focus.at.removePrefix("card:").toIntOrNull() ?: -1 else -1, Modifier.weight(1f), app.animate, headerRight = { Clock() }, hints = hintsOf(this@SettingsHome), cardModifier = { Modifier.item(this@SettingsHome, "card:$it") }, gridState = grid,
+            FireSettingsHome(FireApp.Roost, "Roost", pages.take(3).map { it.card!! }, pal, if (app.top === this@SettingsHome) focus.at.removePrefix("card:").toIntOrNull() ?: -1 else -1, Modifier.weight(1f), app.animate, headerRight = { Clock() }, hints = hintsOf(this@SettingsHome), cardModifier = { Modifier.item(this@SettingsHome, "card:$it") }, gridState = grid,
                 shared = FireSettingsBottomRow.map { if (it.title == "System" && app.updates.state.available != null) it.copy(badge = "Update") else it }, bar = app.showsHints) } }
 }
 
@@ -194,7 +192,7 @@ class SettingsPage(app: App, start: Int) : Layer(app, "") {
         val i = p.rows.indexOfFirst { it.id == spot }
         LaunchedEffect(i, page, sc.maxValue) { if (i < 0) return@LaunchedEffect; if (i == 0) { if (app.animate) sc.animateScrollTo(0) else sc.scrollTo(0) } else if (i == p.rows.lastIndex) { if (app.animate) sc.animateScrollTo(sc.maxValue) else sc.scrollTo(sc.maxValue) } else { val (y, h) = places[spot] ?: return@LaunchedEffect; val d = fireAirScroll(y - sc.value, h, sc.viewportSize.toFloat(), air); if (app.animate) sc.animateScrollBy(d) else sc.scrollBy(d) } }
         Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) { Strip()
-            FireSettingsPage(FireApp.Hearth, "Roost", p.name, pages.take(3).map { FireTab(it.name) } + FireTab("", separator = true) + pages.drop(3).map { FireTab(it.name) }, fireSettingsTabIndex(page), pal, Modifier.weight(1f), side = app.side, animate = app.animate, headerRight = { Clock() }, hints = hintsOf(this@SettingsPage), tabModifier = { k -> if (k == 3) Modifier else Modifier.tapOnly(app) { app.sounds.tab(); turn(if (k > 3) k - 1 else k) } }, onBack = { app.touch { app.sounds.back(); app.close(this@SettingsPage) } }, backFocused = lit("back"), backModifier = Modifier.item(this@SettingsPage, "back"), listState = sc,
+            FireSettingsPage(FireApp.Roost, "Roost", p.name, pages.take(3).map { FireTab(it.name) } + FireTab("", separator = true) + pages.drop(3).map { FireTab(it.name) }, fireSettingsTabIndex(page), pal, Modifier.weight(1f), side = app.side, animate = app.animate, headerRight = { Clock() }, hints = hintsOf(this@SettingsPage), tabModifier = { k -> if (k == 3) Modifier else Modifier.tapOnly(app) { app.sounds.tab(); turn(if (k > 3) k - 1 else k) } }, onBack = { app.touch { app.sounds.back(); app.close(this@SettingsPage) } }, backFocused = lit("back"), backModifier = Modifier.item(this@SettingsPage, "back"), listState = sc,
                 keys = app.showsHints, onL1 = { app.press(Btn.L1); app.touched = true }, onR1 = { app.press(Btn.R1); app.touched = true }, bar = app.showsHints, about = if (size.width >= ABOUT_FROM) ({ About(p.rows.getOrNull(i) ?: p.rows[0], app, Modifier.testTag("about")) }) else null) {
                 p.rows.forEach { r -> if (r.id == "accent") { Column(Modifier.placed("accent", places)) { FireSettingGroup("Accent colour · " + if (r.locked) "Set in Hearth" else Accents.words(focus.at.removePrefix("acc:").toIntOrNull() ?: app.accent), pal, lock = r.locked)
                         Box(Modifier.padding(start = 10.dp, top = 3.dp, bottom = 6.dp).then(if (r.locked) Modifier.tapOnly(app) { r.press(); app.say("Hearth sets this. See Settings, Hearth", null) } else Modifier)) { if (r.locked) SwatchRow(app) else Swatches(this@SettingsPage, 2.dp) } }; return@forEach }

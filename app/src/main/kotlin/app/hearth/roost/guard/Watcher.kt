@@ -5,7 +5,7 @@ import java.util.concurrent.Executor
 
 /**
  * The small watcher outside Roost's own process. It is a shell of its own, started as root. It alone blocks Home, the recent apps and the
- * pulled-down notifications, and it frees them again as soon as Roost says so, is gone, or hasn't given a sign of life for five rounds.
+ * pulled-down notifications, and it frees them again as soon as Roost says so, is gone, or hasn't given a sign of life for four rounds.
  *
  * A Roost that hangs is also ended: its picture over the screen goes with it. The process is only ended while it still is the one it began with.
  *
@@ -19,8 +19,8 @@ object Watcher {
     /** What is blocked. The power menu is not among them, and never will be. */
     const val BLOCK = "cmd statusbar send-disable-flag home recents statusbar-expansion"
     const val FREE = "cmd statusbar send-disable-flag none"
-    /** Rounds of a second without a sign of life. */
-    const val ROUNDS = 5
+    /** Rounds of a second without a sign of life: with the round it began in, everything is free within five seconds. */
+    const val ROUNDS = 4
 
     /** $1 Roost's folder, $2 its process, $3 the session. Nothing in here changes from one device to the next. */
     const val SCRIPT = "D=\$1; P=\$2; S=\$3; " +

@@ -31,8 +31,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.hearth.roost.R
 import app.hearth.roost.firelight.*
-import app.hearth.roost.ui.roost.RoostLook
-import app.hearth.roost.ui.roost.RoostMark
 
 /** The same numbers as Hearth's ScaleSpec: one unit is a fixed share of the screen's short side, so everything looks equally big in every app. */
 object Scale { const val SHORT = 420f; const val FACTOR = 0.9f; const val MIN = 0.9f; const val MAX = 1.7f; const val NARROW = 640f; const val UPRIGHT = 1.1f }
@@ -100,6 +98,6 @@ private fun Splash(app: App, still: Float?) {
     if (still == null) LaunchedEffect(Unit) { animate(0f, 100f, animationSpec = tween(FireSplashSpec.TOTAL_MS, easing = LinearEasing)) { v, _ -> t = v }; app.endSplash() }
     Box(Modifier.fillMaxSize().focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, indication = null) { app.endSplash() }) {
         // the logo comes in from nothing; the frame fades it out again
-        FireSplashFrame("Roost", app.pal, still ?: t) { RoostMark(app.pal, FireSplashSpec.LOGO, Modifier.alpha(fireSeg(still ?: t, 2f, 14f)), RoostLook.splash(still ?: t)) }
+        FireSplashFrame("Roost", app.pal, still ?: t) { FireRoosterMark(FireRooster.splash(still ?: t), app.pal, FireSplashSpec.LOGO, Modifier.alpha(fireSeg(still ?: t, 2f, 14f))) }
     }
 }

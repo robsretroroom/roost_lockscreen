@@ -14,6 +14,9 @@
     <!-- A moment without sleep, right after the screen went off, until the lockscreen is up -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Given by root when Roost is turned on: Roost switches its own accessibility service, and no other, on and off -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+
     <queries>
         <!-- Hearth: its look, its buttons and the last game -->
         <package android:name="${hearth}" />
@@ -59,6 +62,17 @@
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Listens for the screen going off, to show the lockscreen the person has chosen" />
+        </service>
+        <!-- The real Home button, while Roost is locked. See HomeKeyService -->
+        <service
+            android:name=".HomeKeyService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_key" />
         </service>
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>

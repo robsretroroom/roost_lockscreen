@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0-rc3
+**Firelight:** Roost stays on, stays shut, and uses the family's newest kit.
+
+- Closing Roost in the recent apps, or "Clear all", no longer ends the lockscreen. While Roost is on it has no card there, and if the device stops it all the same, it starts again by itself. "Force stop" in Android's settings, done twice within five minutes, turns it off and brings Android's own lockscreen back.
+- Home and the recent apps do nothing while Roost is locked, with or without a button combination. For the Home button Roost switches on a small accessibility service of its own. It only listens while Roost is locked and sees no other app. Other accessibility services stay on.
+- Nothing shines through any more: the lockscreen's picture in front is fully opaque, also while the device wakes.
+- When root goes away while Roost is locked, Roost opens and turns itself off within seconds.
+- The ring round a held button stands clear of the word beside it.
+- Starting your last game ends in the same picture Cauldron and Skewer go on with. With "Match Hearth", the Background blur comes from Hearth too. Both need newer versions of those apps.
+- The splash plays each time the setup is finished, also after "Run the setup again".
+- In the setup on a 4:3 screen Back and Next always stand in the last line.
+- The icon is a brighter blue.
+- The update check passes over a release without an app in it.
+- The log says why Roost ended the last time.
+
+For developers: this version uses kit 38, https://github.com/robsretroroom/firelight_kit/tree/86fb70b
+
 ## 0.3.0-rc2
 **Firelight:** what the first test on a real device found.
 

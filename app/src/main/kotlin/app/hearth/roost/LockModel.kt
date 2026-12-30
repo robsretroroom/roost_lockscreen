@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.hearth.roost.firelight.FireHoldSpec
 import app.hearth.roost.guard.Combination
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.Btn
@@ -125,8 +126,10 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
         doneAt = -1
         if (phase == Phase.DONE) world.leave() else if (phase == Phase.STARTING) { if (world.play(game!!)) sentAt = world.uptime() else sentAt = world.uptime() - OPENS_MS }
     }
+    /** The game is on its way to the front: the picture stays as it is until it shows. */
+    var started by mutableStateOf(false); private set
     /** Something covers the lockscreen while the game starts: that is the game, or Hearth on the way to it. */
-    fun covered(): Boolean { if (phase != Phase.STARTING || sentAt < 0) return false; phase = Phase.DONE; sentAt = -1; world.unlocked(); return true }
+    fun covered(): Boolean { if (phase != Phase.STARTING || sentAt < 0) return false; started = true; phase = Phase.DONE; sentAt = -1; world.unlocked(); return true }
 
     /** One second of the ten minutes, only while the screen is on and shows the lockscreen. */
     fun second(ms: Long = 1000) {
@@ -137,7 +140,7 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
     }
 
     companion object {
-        const val FULL_MS = 900f; const val EMPTY_MS = 300f; const val OPENS_MS = 2500L; const val RELEASE_MS = 3000L
+        const val FULL_MS = FireHoldSpec.FILL_MS.toFloat(); const val EMPTY_MS = FireHoldSpec.EMPTY_MS.toFloat(); const val OPENS_MS = 2500L; const val RELEASE_MS = 3000L
         const val TRIES = 5; const val FORGOTTEN_MS = 600_000L
     }
 }

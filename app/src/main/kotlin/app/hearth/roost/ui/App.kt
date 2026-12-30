@@ -17,7 +17,6 @@ import app.hearth.roost.firelight.*
 import app.hearth.roost.guard.Off
 import app.hearth.roost.guard.Place
 import app.hearth.roost.guard.Refusal
-import app.hearth.roost.ui.roost.RoostSplashSound
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +83,9 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     val link = HearthLink(this)
     /** The wallpaper, blurred and ready to draw. */
     var picture by mutableStateOf<android.graphics.Bitmap?>(null); private set
-    fun loadPicture() { val n = s.wallpaper; val l = s.bgBlur; if (n.isEmpty()) { picture = null; return }; work({ wallpaper.picture(n, l) }) { p -> if (s.wallpaper == n && s.bgBlur == l) picture = p } }
+    fun loadPicture() { val n = s.wallpaper; val l = blur; if (n.isEmpty()) { picture = null; return }; work({ wallpaper.picture(n, l) }) { p -> if (s.wallpaper == n && blur == l) picture = p } }
+    /** The blur of the wallpaper: Hearth's while Roost matches it and Hearth hands it over, else Roost's own. */
+    val blur: Int get() = link.blur ?: s.bgBlur
     fun chooseWallpaper() = device.pickImage { i -> work({ i?.let { wallpaper.take(it, device.now()) } }) { n -> if (n == null) say("Could not read that image", false) else useWallpaper(n) } }
     fun useWallpaper(n: String) { change { it.copy(wallpaper = n) }; loadPicture(); work({ wallpaper.keepOnly(n) }) {}; say(if (n.isEmpty()) "Image removed" else "Your lockscreen has a new picture") }
     val updates = Updates(this, File(dir, "updates"))
@@ -190,6 +191,6 @@ open class Sounds {
     fun tab() = ask(FireSound.Tab)
     fun launch() = out(FireSound.Launch)
     fun message() { if (inside) ask(FireSound.Notify) else out(FireSound.Notify) }
-    open fun splash() = RoostSplashSound.play()
-    open fun stopSplash() = RoostSplashSound.stop()
+    open fun splash() = out(FireSound.SplashRoost)
+    open fun stopSplash() = FireSounds.stop(FireSound.SplashRoost)
 }

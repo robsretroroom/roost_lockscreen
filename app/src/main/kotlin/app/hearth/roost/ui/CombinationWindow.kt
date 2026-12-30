@@ -8,8 +8,6 @@ import app.hearth.roost.LockModel
 import app.hearth.roost.firelight.*
 import app.hearth.roost.guard.Combination
 import app.hearth.roost.guard.Place
-import app.hearth.roost.ui.roost.RoostEmbers
-import app.hearth.roost.ui.roost.RoostHoldHint
 import kotlinx.coroutines.isActive
 
 /**
@@ -66,7 +64,7 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
     override fun back(): Boolean { end(false); return true }
     /** The bar, with the ring round B while it is held. */
     @Composable fun Bar(list: List<FireHint>) = FireBottomBar(app.pal, list, side = app.side, item = { h ->
-        if (h.label == LEAVE || h.label == OVER) RoostHoldHint(h, { share }, app.pal, { hold(true) }, { hold(false) }) else FireHintItem(h, app.pal) })
+        if (h.label == LEAVE || h.label == OVER) FireHoldHint(h, { share }, app.pal, onHold = { hold(true) }, onLet = { hold(false) }) else FireHintItem(h, app.pal) })
     @Composable override fun Draw() {
         val runs = holding || share > 0f
         LaunchedEffect(runs) { if (!runs) return@LaunchedEffect; var last = -1L; while (isActive) withFrameNanos { t -> if (last >= 0) step(((t - last) / 1_000_000).coerceIn(0, 1000)); last = t } }
@@ -74,7 +72,7 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
         Card(when (step) { Step.OLD -> "Your combination"; Step.FIRST -> if (job == Job.CHANGE) "Your new combination" else "Set a combination"; Step.AGAIN -> "Once more" },
             when (step) { Step.OLD -> "Enter it to ${if (job == Job.REMOVE) "remove" else "change"} it. Hold $b to start over."; Step.FIRST -> "Press four to eight buttons: D-pad, letters, L1, R1, L2, R2. Then press Start to confirm. Hold $b to start over or leave."; Step.AGAIN -> "Enter the same again, then press Start to save it. Hold $b to start over." }, content = {
                 Column(Modifier.fillMaxWidth().padding(vertical = FireSpec.EDGE), Arrangement.spacedBy(FireSpec.EDGE), Alignment.CenterHorizontally) {
-                    RoostEmbers(n, if (step == Step.OLD) c.length else Combination.LONGEST, app.pal)
+                    FirePressEmbers(n, if (step == Step.OLD) c.length else Combination.LONGEST, app.pal)
                     Txt(next, FireType.BODY, if (note != null || step != Step.OLD && n >= Combination.SHORTEST) app.pal.text else app.pal.sub)
                 }
             }) {

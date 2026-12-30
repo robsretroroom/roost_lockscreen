@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Roost</string>
+    <string name="home_key">Keeps the Home button still while Roost’s lockscreen is there. It sees no other app and no text. Roost turns it on and off by itself.</string>
 </resources>

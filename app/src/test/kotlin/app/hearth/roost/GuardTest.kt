@@ -45,6 +45,13 @@ class GuardTest {
     @Test fun afterARestartOfAndroid() { assertNull(g.turnOn()); val b = make(); assertTrue(b.state.on); b.atStart(); assertTrue(b.state.on); assertFalse("nothing is blocked by itself", b.blocker.blocked); assertEquals(0, a.blocks) }
     @Test fun aBrokenFileMeansOff() { file.writeText("{ half"); assertFalse(make().state.on) }
 
+    // ---- the helper and the Home button ----
+    @Test fun whatRunsWhileItIsOn() { val dir = File(a.dir, "guard"); val s = Stay(dir, "app.hearth.roost", a.root, log) { 4242424 }; val h = Guard(file, a.root, Blocker(dir, a.root, log, { 4242424 }), w, log, s); w.mayHome = false; assertNull("no Home button, but Roost is on", h.turnOn()); assertTrue(h.state.on); assertEquals("asked for once", 1, a.said("pm grant app.hearth.roost android.permission.WRITE_SECURE_SETTINGS"))
+        waitUntil("the helper runs") { a.helpers().size == 1 }; w.mayHome = true; h.settle(); assertTrue(w.home); waitUntil("one helper, never two") { a.helpers().size == 1 }; assertTrue(h.turnOff(Off.USER)); assertFalse(w.home); waitUntil("and it ends with Roost") { a.helpers().isEmpty() }; assertEquals("false", lock) }
+    /** Stopped twice within five minutes: the helper let it be, and the next time Roost opens it knows. */
+    @Test fun stoppedTwice() { val dir = File(a.dir, "guard"); val s = Stay(dir, "app.hearth.roost", a.root, log) { 4242424 }; fun next() = Guard(file, a.root, Blocker(dir, a.root, log, { 4242424 }), w, log, s)
+        assertNull(next().turnOn()); File(dir, "gaveup").writeText("7"); val h = next(); h.atStart(); assertFalse(h.state.on); assertEquals("STOPPED", h.state.why); assertEquals("false", lock); assertFalse(w.home); assertNull("and it can be turned on again", h.turnOn()); next().atStart(); assertTrue(next().state.on) }
+
     // ---- which app is open ----
     @Test fun whichAppIsOpen() { assertEquals("org.example.game", a.root.openApp())
         assertEquals("com.retroarch.aarch64", Root.focused("  mCurrentFocus=null\n  mFocusedApp=ActivityRecord{9f1 u0 com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture t88}")); assertEquals("app.hearth.home", Root.focused("  mCurrentFocus=Window{7a u0 app.hearth.home/app.hearth.home.MainActivity}\n"))

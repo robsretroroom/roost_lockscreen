@@ -2,7 +2,10 @@ package app.hearth.roost
 
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.*
+import app.hearth.roost.firelight.FireStartingCard
 import app.hearth.roost.firelight.fireGlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
@@ -42,6 +45,19 @@ class ShotsLockTest : Shots() {
     @Test fun starting() = lock("lock_starting", s = { it.copy(animations = false) }, still = 1f, before = ::start)
     @Test fun startingAmoled() = lock("lock_starting_amoled", "AMOLED", { it.copy(animations = false) }, still = 1f, before = ::start)
     @Test fun startingLight() = lock("lock_starting_light", "Light", { it.copy(animations = false) }, still = 1f, before = ::start)
+    /** Neither artwork nor cover, and a picture of one's own: it has given way to the plain warm room. */
+    @Test fun startingPlain() { own(); lock("lock_starting_plain", s = { it.copy(animations = false, wallpaper = "wallpaper-1.jpg") }, g = bare(false), still = 1f, before = ::start) }
+    /** The last picture of the glide and the kit's own Starting card, which Cauldron and Skewer go on with, are the same: nothing jumps. */
+    private fun arrives(g: Game) { own(); make { it.copy(animations = false, wallpaper = "wallpaper-1.jpg") }; val glow = (g.art ?: g.cover)?.let { fireGlow(it, true) }; val x = LockModel(w, keeper.combination, g, glow, true); w.time += 1000; start(x); var step by androidx.compose.runtime.mutableStateOf(0)
+        show { when (step) { 0 -> LockScreen(app, x, { w.time }, 0.9999f); 1 -> LockScreen(app, x, { w.time }, 1f); else -> Units(app) { FireStartingCard(g.title, g.cover, glow, app.pal, animate = false) } } }
+        val l = (0..2).map { i -> rule.runOnUiThread { step = i }; settle(); val f = java.io.File(dir, "step$i.png"); rule.onRoot().captureRoboImage(f); android.graphics.BitmapFactory.decodeFile(f.path) }
+        fun far(a: android.graphics.Bitmap, b: android.graphics.Bitmap): Int { var n = 0; for (y in 0 until a.height step 2) for (i in 0 until a.width step 2) { val p = a.getPixel(i, y); val q = b.getPixel(i, y); if ((0..16 step 8).any { kotlin.math.abs((p shr it and 255) - (q shr it and 255)) > 24 }) n++ }; return n }
+        org.junit.Assert.assertEquals("exactly the kit's", 0, far(l[1], l[2])); org.junit.Assert.assertTrue("nothing jumps when the card arrives: ${far(l[0], l[1])}", far(l[0], l[1]) < 150) }
+    /** A game without artwork, with or without a cover. */
+    private fun bare(cover: Boolean) = game(cover = cover).let { Game(it.id, it.title, it.system, it.lastPlayed, it.cover, null, it.packages, it.start) }
+    @Test fun arrivesWithArtwork() = arrives(game())
+    @Test fun arrivesWithACover() = arrives(bare(true))
+    @Test fun arrivesWithoutAnything() = arrives(bare(false))
     @Test fun didNotOpen() = lock("lock_notopened") { x -> start(x); w.time += 3000; x.step(10) }
     @Test fun askEmpty() { keeper.combination.save(mine); lock("ask_empty") { ask(it, 0) } }
     @Test fun askHalf() { keeper.combination.save(mine); lock("ask_half") { ask(it, 3) } }
@@ -51,7 +67,8 @@ class ShotsLockTest : Shots() {
     @Test fun askForgotten() { keeper.combination.save(mine); lock("ask_forgotten", wrong = 6, left = 581_000) { ask(it, 1) } }
     @Test fun askForgottenLight() { keeper.combination.save(mine); lock("ask_forgotten_light", "Light", wrong = 6, left = 581_000) { ask(it, 1) } }
     /** With a picture of one's own, at Hearth's blur, sharp, and on Light. */
-    private fun picture(name: String, theme: String, blur: Int) { val f = java.io.File(dir, "wallpaper").apply { mkdirs() }; java.io.File(f, "wallpaper-1.jpg").outputStream().use { scene(1600, 900).compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }; lock(name, theme, { it.copy(wallpaper = "wallpaper-1.jpg", bgBlur = blur) }) }
+    private fun own() { val f = java.io.File(dir, "wallpaper").apply { mkdirs() }; java.io.File(f, "wallpaper-1.jpg").outputStream().use { scene(1600, 900).compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) } }
+    private fun picture(name: String, theme: String, blur: Int) { own(); lock(name, theme, { it.copy(wallpaper = "wallpaper-1.jpg", bgBlur = blur) }) }
     @Test fun ownPicture() = picture("lock_picture", "Dark", 12)
     @Test fun ownPictureAmoled() = picture("lock_picture_amoled", "AMOLED", 12)
     @Test fun ownPictureLight() = picture("lock_picture_light", "Light", 12)

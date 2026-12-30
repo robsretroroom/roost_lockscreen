@@ -24,7 +24,7 @@ data class Settings(
     val autoUpdate: Boolean = true, val prerelease: Boolean? = null,
     val setupDone: Boolean = false, val setupStep: Int = 0, val tourDone: Boolean = false,
     val lastCheck: Long = 0, val toldVersion: String = "",
-    val hearthTheme: String = "", val hearthAccent: String = "", val hearthConfirm: String = "", val hearthLetter: String = "", val hearthVolume: Int = -1,
+    val hearthTheme: String = "", val hearthAccent: String = "", val hearthConfirm: String = "", val hearthLetter: String = "", val hearthVolume: Int = -1, val hearthBlur: Int = -1,
     val wrong: Int = 0, val forgottenLeft: Long = LockModel.FORGOTTEN_MS,
 ) {
     val tests: Boolean get() = prerelease ?: BuildConfig.VERSION_NAME.contains("-rc")

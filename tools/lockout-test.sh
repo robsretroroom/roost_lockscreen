@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# lockout-test.sh: nobody gets locked out, on the emulator that runs. Roost is locked, and then it is killed, hangs, loses root, loses its Home service or is
+# force-stopped, each with and without a combination. Within five seconds nothing of it may be left, and a finger and the real Home button have to work again.
+# The buttons come from a gamepad Android itself makes (uinput): "input keyevent" goes past the service that swallows Home. Root comes as in restart-test.sh.
+P=app.hearth.roost.debug; T=$P.test; F=/data/data/$P/files; O=$T/app.hearth.roost.other.OtherService; OWN=$P/app.hearth.roost.HomeKeyService; bad=0; LIMIT=5000
+sh_() { adb shell "su 0 sh -c '$1'" 2>&1 | tr -d '\r'; }
+say() { echo "$(date +%T) $*"; }
+fail() { echo "::error::$MODE, $*"; bad=1; say "the log:"; sh_ "tail -n 14 $F/log.txt"; adb shell dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp='; }
+focus() { adb shell dumpsys window displays | tr -d '\r' | grep -m1 'mCurrentFocus='; }
+waitfor() { local what=$1 max=$2; shift 2; local end=$(($(date +%s) + max)); while [ "$(date +%s)" -le "$end" ]; do "$@" && { say "ok: $what"; return 0; }; sleep 0.3; done; fail "$what"; return 1; }
+on() { focus | grep -q "$1"; }; not() { ! "$@"; }
+curtain() { adb shell dumpsys window windows | grep -q 'Window{.*RoostCurtain'; }
+blocked() { adb shell dumpsys statusbar | tr -d '\r' | grep -oE 'mDisabled1=0x[0-9a-fA-F]+' | cut -d= -f2 | while read -r v; do [ $((v & 0x200000)) != 0 ] && echo yes; done | grep -q yes; }
+services() { adb shell settings get secure enabled_accessibility_services | tr -d '\r'; }
+has() { services | tr ':' '\n' | grep -qx "$1"; }
+bound() { adb shell dumpsys accessibility | tr -d '\r' | sed -n '/Bound services/,/}}/p' | grep -q "$1"; }
+stateon() { sh_ "cat $F/guard.json" | grep -q '"on":true'; }
+running() { [ -n "$(adb shell pidof $P | tr -d '\r')" ]; }
+root_on() { (adb shell "su 0 toybox nc -s 127.0.0.1 -p 5577 -L sh" > /dev/null 2>&1 &); sleep 2; }
+root_off() { sh_ "pkill -f \"[n]c -s 127.0.0.1 -p 5577\"; pkill -f \"[n]c 127.0.0.1 5577\""; }
+other() { adb shell am start -W -a android.settings.SETTINGS --activity-clear-task > /dev/null 2>&1; }
+# pad <ms> <key>...: presses each key of a real gamepad for that long. 304 A, 305 B, 310 L1, 311 R1, 172 Home, 580 recent apps
+pad() { local ms=$1 k j='{"id":1,"command":"register","name":"Roost Test Pad","vid":6353,"pid":4660,"bus":"usb","configuration":[{"type":100,"data":[1]},{"type":101,"data":[304,305,307,308,310,311,172,580]}]}
+{"id":1,"command":"delay","duration":1500}'; shift
+  for k in "$@"; do j="$j
+{\"id\":1,\"command\":\"inject\",\"events\":[1,$k,1,0,0,0]}
+{\"id\":1,\"command\":\"delay\",\"duration\":$ms}
+{\"id\":1,\"command\":\"inject\",\"events\":[1,$k,0,0,0,0]}
+{\"id\":1,\"command\":\"delay\",\"duration\":150}"; done
+  echo "$j" > /tmp/pad.json; adb push /tmp/pad.json /data/local/tmp/pad.json > /dev/null; sh_ "uinput /data/local/tmp/pad.json" | grep -v '^$' | head -3; }
+settings() { on 'com.android.settings'; }
+launcher() { focus | grep -qiE 'launcher'; }
+# A finger and the real Home button reach what is open, and Android blocks nothing
+usable() {
+  waitfor "$1: nothing is blocked" 3 not blocked; other; waitfor "$1: the open app has the buttons" 8 settings
+  local before; before=$(focus); adb shell input tap $((W / 2)) $((H * 6 / 10)); sleep 2
+  [ "$(focus)" != "$before" ] && say "ok: $1: a finger reaches the open app" || fail "$1: a finger does nothing"
+  pad 80 172; waitfor "$1: the Home button works" 5 launcher
+  has "$O" && bound "Other" && say "ok: $1: the other accessibility service is still on" || fail "$1: the other accessibility service is gone: $(services)"; }
+# Locked, awake and drawn, with everything blocked
+lock() { other; waitfor "an app is open" 10 settings; adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; waitfor "locked" 15 on LockActivity; waitfor "blocked" 8 blocked; waitfor "the sheet is there" 8 curtain; sleep "${1:-4}"; }
+# measured <command>: runs it on the device and counts the milliseconds until neither the sheet nor the lockscreen nor the block is there
+measured() { cat > /tmp/m.sh <<'M'
+now() { read -r u x < /proc/uptime; echo $(( ${u%.*} * 1000 + 10#${u#*.} * 10 )); }
+P=$(pidof app.hearth.roost.debug); t=$(now); eval "$1"
+while :; do n=$(( $(now) - t )); [ $n -gt 15000 ] && break
+  dumpsys window windows | grep -q "Window{.*RoostCurtain" && continue
+  dumpsys window displays | grep -m1 mCurrentFocus= | grep -q LockActivity && continue
+  break; done
+echo "free after $n"
+M
+  adb push /tmp/m.sh /data/local/tmp/m.sh > /dev/null; local o n; o=$(adb shell "su 0 sh /data/local/tmp/m.sh '$1'" 2>&1 | tr -d '\r'); n=$(echo "$o" | grep -oE 'free after [0-9]+' | grep -oE '[0-9]+'); say "$2: ${n:-?} ms"
+  [ -n "$n" ] && [ "$n" -le $LIMIT ] || fail "$2: free only after ${n:-?} ms ($o)"; }
+# Roost anew, turned on: state files as Roost itself writes them
+fresh() {
+  # first the helper of the last round, or it would start Roost again
+  sh_ "rm -f $F/guard/stay"; sleep 5; adb shell am force-stop $P; root_off > /dev/null; adb shell cmd statusbar send-disable-flag none; adb shell settings put secure enabled_accessibility_services "$O"; adb shell settings put secure accessibility_enabled 1; adb shell locksettings set-disabled true > /dev/null
+  sh_ "rm -rf $F/guard $F/log.txt"; root_on; put; adb shell am start -W -n $P/app.hearth.roost.MainActivity > /dev/null; waitfor "its Home service is on, beside the other" 25 has "$OWN"; waitfor "and Android has connected it" 10 bound 'Roost'; }
+put() { for f in guard.json settings.json test-root combination.json; do if [ -f /tmp/lo/$f ]; then adb push /tmp/lo/$f /data/local/tmp/$f > /dev/null; sh_ "cp /data/local/tmp/$f $F/$f; chown $U:$U $F/$f; restorecon $F/$f"; else sh_ "rm -f $F/$f"; fi; done; }
+
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk > /dev/null || exit 1; adb install -r -g -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null || exit 1
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system screen_off_timeout 600000; adb shell wm dismiss-keyguard
+adb shell am start -W -n $P/app.hearth.roost.MainActivity > /dev/null; sleep 4; adb shell am force-stop $P; U=$(sh_ "stat -c %u $F" | tail -1)
+read -r W H < <(adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' '); mkdir -p /tmp/lo
+echo '{"setupDone":true,"tourDone":true,"autoUpdate":false,"confirmLetter":"A","animations":true}' > /tmp/lo/settings.json; echo '{"on":true,"before":"on"}' > /tmp/lo/guard.json; : > /tmp/lo/test-root
+
+# the measure itself: without Roost, the Home button and a finger work
+MODE="before Roost"; adb shell settings put secure enabled_accessibility_services "$O"; adb shell settings put secure accessibility_enabled 1; adb shell locksettings set-disabled true > /dev/null; sleep 2; usable "at first"
+[ $bad = 0 ] || { say "the test itself doesn't work here"; exit 1; }
+
+for MODE in "without a combination" "with a combination"; do
+  say "======== $MODE"; rm -f /tmp/lo/combination.json
+  [ "$MODE" = "with a combination" ] && python3 -c "import hashlib,json; s=bytes(range(16)); print(json.dumps({'salt':s.hex(),'hash':hashlib.pbkdf2_hmac('sha256',b'L1 R1 R1 L1',s,60000).hex(),'length':4,'rounds':60000}))" > /tmp/lo/combination.json
+
+  say "---- Home and the recent apps do nothing, and the buttons unlock"; fresh; lock
+  pad 80 172 580 172; sleep 1; on LockActivity && say "ok: still locked" || fail "Home or recent apps got past it"
+  sh_ "cat $F/log.txt" | grep -q "Back to the front" && fail "Home reached Android" || say "ok: the Home button never reached Android"
+  if [ "$MODE" = "with a combination" ]; then pad 1300 304; sleep 1; on LockActivity && say "ok: it asks" || fail "it opened without the combination"; pad 80 310 311 311 311; sleep 1; on LockActivity && say "ok: a wrong one doesn't open" || fail "a wrong one opened it"; pad 80 310 311 311 310; else pad 1300 304; fi
+  waitfor "unlocked, back where it was" 6 settings; usable "after unlocking"
+
+  say "---- killed"; fresh; lock; measured 'kill -9 $P' "Roost is killed"; usable "after it was killed"
+  say "---- it hangs, and so does its Home service"; fresh; lock; measured 'kill -STOP $P' "Roost hangs"; usable "after it hung"
+  waitfor "Roost is back by itself" 40 running; stateon && say "ok: one time is forgiven" || fail "it turned itself off after one time"
+  say "---- root is gone"; fresh; lock; measured 'pkill -f "[n]c -s 127.0.0.1 -p 5577"; pkill -f "[n]c 127.0.0.1 5577"' "root goes"; usable "without root"; stateon && fail "it is still on without root" || say "ok: it turned itself off"
+  say "---- its Home service is turned off from outside"; fresh; lock; adb shell settings put secure enabled_accessibility_services "$O"; sleep 2; waitfor "still there" 5 on LockActivity
+  pad 80 172; waitfor "Roost comes back to the front" 8 on LockActivity; sleep 2; pad 1300 304; [ "$MODE" = "with a combination" ] && { sleep 1; pad 80 310 311 311 310; }; waitfor "the buttons still unlock" 8 settings; usable "without its Home service"
+  say "---- force-stopped while locked, and once more"; fresh; lock; measured 'am force-stop app.hearth.roost.debug' "Roost is force-stopped"; usable "after the force stop"
+  waitfor "the helper starts it again" 20 running; waitfor "with its Home service" 25 has "$OWN"; lock 1; [ "$MODE" = "with a combination" ] || { pad 1300 304; waitfor "and it unlocks" 6 settings; }
+  adb shell am force-stop $P; sleep 9; running && fail "stopped twice, and it runs again" || say "ok: stopped twice, it stays off"
+  [ "$(adb shell locksettings get-disabled | tr -d '\r')" = false ] && say "ok: Android's own lockscreen is back" || fail "Android's own lockscreen isn't back"; adb shell locksettings set-disabled true > /dev/null; usable "after two force stops"
+  say "---- a restart while it is locked"; fresh; lock; sh_ sync; adb reboot; sleep 5; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 1; done; sleep 15; curtain && fail "the sheet is there after a restart" || say "ok: no sheet"; usable "after the restart"
+done
+sh_ "rm -f $F/guard/stay"; sleep 5; adb shell am force-stop $P; root_off > /dev/null
+[ $bad = 0 ] && say "LOCKOUT TEST: all passed"
+exit $bad

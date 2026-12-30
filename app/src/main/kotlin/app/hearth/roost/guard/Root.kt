@@ -47,6 +47,9 @@ class Root(private val shell: Shell) {
     /** Asks for root. Magisk shows its own question the first time, so [patient] waits for an answer. */
     fun check(patient: Boolean = false): Boolean = shell.run(CHECK, if (patient) 45 else 5)?.let { it.code == 0 && it.text.contains("uid=0") } == true
 
+    /** The short question while Roost is locked: is root still there? */
+    fun there(): Boolean = shell.run(CHECK, 2)?.let { it.code == 0 && it.text.contains("uid=0") } == true
+
     /** Whether Android's own lockscreen is turned off, or null when it doesn't say. */
     fun lockDisabled(): Boolean? = shell.run(LOCK_STATE, 8)?.takeIf { it.code == 0 }?.text?.trim()?.let { when (it) { "true" -> true; "false" -> false; else -> null } }
     /** Turns it off or on, and looks whether that is how it is now. */
@@ -66,6 +69,11 @@ class Root(private val shell: Shell) {
     fun watch(dir: String, pid: Int, session: Int): Boolean = DIR.matches(dir) && !dir.contains("..") && pid > 1 && session > 0 && shell.run(Watcher.start(dir, pid, session), 5)?.code == 0
     /** Frees Home, the recent apps and the notifications, without the watcher. */
     fun free(): Boolean = shell.run(Watcher.FREE, 8)?.code == 0
+
+    /** Lets Roost switch its own accessibility service on and off, see [app.hearth.roost.HomeKeyService]. Android keeps that until Roost is removed. */
+    fun mayTurnService(app: String): Boolean = APP.matches(app) && shell.run("pm grant $app android.permission.WRITE_SECURE_SETTINGS", 8)?.code == 0
+    /** Starts the helper, see [Helper]. */
+    fun stay(dir: String, app: String, number: Int, before: String, pid: Int): Boolean = DIR.matches(dir) && !dir.contains("..") && APP.matches(app) && number > 0 && pid > 1 && (before == "on" || before == "off") && shell.run(Helper.start(dir, app, number, before, pid), 5)?.code == 0
 
     companion object {
         const val CHECK = "id"

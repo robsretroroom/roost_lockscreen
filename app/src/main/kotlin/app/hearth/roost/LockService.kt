@@ -31,6 +31,8 @@ class LockService : Service() {
     }
     /** Android starts it again by itself after a crash. Then the guard has already counted, see [RoostApp]. */
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int { if (!app.guard.state.on) { stopSelf(); return START_NOT_STICKY }; return START_STICKY }
+    /** The settings were closed in the recent apps: Roost goes on listening. A force stop is the helper's part, see [app.hearth.roost.guard.Helper]. */
+    override fun onTaskRemoved(i: Intent?) { super.onTaskRemoved(i); if (app.guard.state.on) start(this) }
     override fun onDestroy() { unregisterReceiver(screen); runCatching { contentResolver.unregisterContentObserver(games) }; super.onDestroy() }
 
     companion object { fun start(c: Context) { runCatching { c.startForegroundService(Intent(c, LockService::class.java)) }.onFailure { (c.applicationContext as RoostApp).log.add("The service didn’t start: ${it.javaClass.simpleName}") } } }

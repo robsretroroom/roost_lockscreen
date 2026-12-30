@@ -36,12 +36,13 @@ class Updates(private val app: App, private val dir: File) {
             fun test(v: String) = v.substringAfter('-', "").let { s -> if (s.isEmpty()) Int.MAX_VALUE else s.filter { it.isDigit() }.toIntOrNull() ?: 0 }
             return test(a) > test(b)
         }
+        /** The highest version, whatever order GitHub lists them in. A release without an app is passed over. */
         fun pick(json: String, tests: Boolean): Release? {
             val l = Json.parseToJsonElement(json).jsonArray.map { it.jsonObject }
+            fun url(r: JsonObject, end: String) = r["assets"]?.jsonArray.orEmpty().map { it.jsonObject }.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(end) == true }?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
             fun tag(r: JsonObject) = r["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val r = l.filter { Regex("v?\\d.*").matches(tag(it)) && it["draft"]?.jsonPrimitive?.booleanOrNull != true && (tests || it["prerelease"]?.jsonPrimitive?.booleanOrNull != true) }.reduceOrNull { a, b -> if (newer(tag(b), tag(a))) b else a } ?: return null
-            fun url(end: String) = r["assets"]?.jsonArray.orEmpty().map { it.jsonObject }.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(end) == true }?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
-            return Release(tag(r).trimStart('v', 'V'), url(".apk"), url(".apk.sha256"), r["body"]?.jsonPrimitive?.contentOrNull.orEmpty())
+            val r = l.filter { Regex("v?\\d.*").matches(tag(it)) && it["draft"]?.jsonPrimitive?.booleanOrNull != true && (tests || it["prerelease"]?.jsonPrimitive?.booleanOrNull != true) && url(it, ".apk") != null }.reduceOrNull { a, b -> if (newer(tag(b), tag(a))) b else a } ?: return null
+            return Release(tag(r).trimStart('v', 'V'), url(r, ".apk"), url(r, ".apk.sha256"), r["body"]?.jsonPrimitive?.contentOrNull.orEmpty())
         }
         /** The part of CHANGELOG.md about [version]. */
         fun changes(log: String, version: String): String? = log.replace("\r", "").split(Regex("(?m)^## ")).drop(1).firstOrNull { it.lineSequence().first().trim() == version }?.substringAfter('\n', "")

@@ -12,7 +12,6 @@ import app.hearth.roost.guard.Off
 import app.hearth.roost.guard.GuardState
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.*
-import app.hearth.roost.ui.roost.RoostSplashSound
 import org.junit.Assert.*
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
@@ -45,12 +44,21 @@ class LogicTest : Shots() {
 
     // ---- Hearth's look ----
     @Test fun matchHearth() { device.hearth = true; make { it.copy(theme = "Light", accent = 3, matchHearth = true, soundVolume = 10) }; assertFalse(app.following); app.link.take(hearth.copy(theme = "AMOLED", accent = "Flare", volume = 35)); assertTrue(app.following); assertEquals(FireMode.Amoled, app.pal.mode); assertEquals(11, app.accent); assertEquals(35, app.link.volume); assertEquals(0.35f, FireSounds.volume); app.change { it.copy(matchHearth = false) }; app.link.applySound(); assertEquals(FireMode.Light, app.pal.mode); assertEquals(0.10f, FireSounds.volume) }
-    @Test fun hearthsWords() { val c = MatrixCursor(arrayOf("format", "mode", "accentName", "confirm", "confirmLetter", "soundVolume")).apply { addRow(arrayOf("1", "Dark", "Mint", "right", "A", "70")); moveToFirst() }; assertEquals(HearthLink.Said("Dark", "Mint", "right", "A", 70), HearthLink.read(c)); assertNull(HearthLink.read(MatrixCursor(arrayOf("mode")).apply { addRow(arrayOf("Dark")); moveToFirst() })) }
+    @Test fun hearthsWords() { val c = MatrixCursor(arrayOf("format", "mode", "accentName", "confirm", "confirmLetter", "soundVolume")).apply { addRow(arrayOf("1", "Dark", "Mint", "right", "A", "70")); moveToFirst() }; assertEquals(HearthLink.Said("Dark", "Mint", "right", "A", 70), HearthLink.read(c)); val n = MatrixCursor(arrayOf("format", "mode", "accentName", "backgroundBlur")).apply { addRow(arrayOf("1", "Dark", "Mint", "24")); moveToFirst() }; assertEquals(24, HearthLink.read(n)!!.blur); assertNull(HearthLink.read(MatrixCursor(arrayOf("mode")).apply { addRow(arrayOf("Dark")); moveToFirst() })) }
+
+    /** Hearth's blur counts while Roost matches it; an older Hearth doesn't hand it over, and then Roost's own does. */
+    @Test fun hearthsBlur() { device.hearth = true; device.image = file(scene(1200, 600)); make { it.copy(bgBlur = 5) }; app.start(); show { Root(app) }; on { it.chooseWallpaper(); it.link.take(hearth.copy(blur = 24)) }; assertEquals("not matching", 5, app.blur); fun row() = app.settingsPages()[0].rows.first { it.id == "blur" }
+        assertFalse(row().locked)
+        on { it.change { s -> s.copy(matchHearth = true) } }; assertEquals(24, app.blur); assertTrue(row().locked); assertEquals("Set in Hearth", row().value); on { row().press() }; assertTrue("nothing opens", app.overlays.isEmpty()); on { it.link.take(hearth.copy(blur = 0)) }; assertEquals(0, app.blur); on { it.link.take(hearth) }; assertEquals("an older Hearth", 5, app.blur); assertFalse(row().locked); assertEquals("5", row().value); assertEquals("its own stays saved", 5, app.s.bgBlur) }
 
     // ---- updates ----
     private fun json(vararg v: Pair<String, Boolean>) = v.joinToString(",", "[", "]") { (t, pre) -> """{"tag_name":"v$t","prerelease":$pre,"body":"- New","assets":[{"name":"Roost-$t.apk","browser_download_url":"https://x/a.apk"},{"name":"Roost-$t.apk.sha256","browser_download_url":"https://x/a.apk.sha256"}]}""" }
     @Test fun theHighestVersionCounts() { assertEquals("rc9 comes first in GitHub's list", "0.3.0-rc10", Updates.pick(json("0.3.0-rc9" to true, "0.3.0-rc10" to true, "0.3.0-rc2" to true), true)!!.version); assertTrue(Updates.newer("0.3.0-rc10", "0.3.0-rc9")); assertTrue("the full one after its tests", Updates.newer("0.3.0", "0.3.0-rc10")); assertFalse(Updates.newer("0.2.9", "0.3.0-rc1")); assertFalse(Updates.newer("0.3.0-rc1", "0.3.0-rc1")); assertTrue(Updates.newer("0.3.10", "0.3.9")); assertNull(Updates.pick(json("0.3.0-rc9" to true), false)) }
-    @Test fun preReleasesAreOnInATestVersion() { make(); assertTrue(BuildConfig.VERSION_NAME.contains("-rc")); assertTrue(app.s.tests); app.change { it.copy(prerelease = false) }; assertFalse("the player's choice counts", app.s.tests) }
+    /** GitHub lists releases of one day in an order of its own. */
+    @Test fun inGitHubsRealOrder() { val real = json("0.3.0-rc9" to true, "0.3.0-rc8" to true, "0.3.0-rc7" to true, "0.3.0-rc10" to true); val x = Updates.pick(real, true)!!.version; assertEquals("0.3.0-rc10", x); assertTrue("rc9 finds rc10", Updates.newer(x, "0.3.0-rc9")); assertFalse("an older one is never offered", Updates.newer(x, "0.3.0-rc11"))
+        val full = Updates.pick(json("0.3.0-rc9" to true, "0.3.0" to false, "0.3.0-rc10" to true), true)!!.version; assertEquals("0.3.0", full); assertTrue("a test version finds the full one", Updates.newer(full, "0.3.0-rc10")); assertEquals("also with test versions off", "0.3.0", Updates.pick(json("0.3.1-rc1" to true, "0.3.0" to false), false)!!.version)
+        val bare = """{"tag_name":"v0.3.0-rc11","prerelease":true,"assets":[{"name":"notes.txt","browser_download_url":"https://x/n"}]},"""; assertEquals("one without an APK is passed over", "0.3.0-rc10", Updates.pick("[" + bare + real.drop(1), true)!!.version); assertNull(Updates.pick("[" + bare.dropLast(1) + "]", true)) }
+    @Test fun preReleasesAreOnInATestVersion() { make(); assertTrue(BuildConfig.VERSION_NAME.contains("-rc")); assertTrue(app.s.tests); app.change { it.copy(prerelease = false) }; assertFalse("the player's choice counts", app.s.tests); app.change { it.copy(prerelease = true) }; assertTrue(app.s.tests) }
     @Test fun lookingForAVersion() { open(); on { it.updates.fetch = { json("0.3.0-rc9" to true, "0.3.0-rc10" to true) }; it.updates.check(true) }; assertEquals("0.3.0-rc10", app.updates.release!!.version); assertTrue(app.top is UpdateQuestion); on { it.closeAll(); it.updates.fetch = { throw java.io.IOException() }; it.updates.check(true) }; assertEquals(FireUpdateAnswer.Unreachable, app.updates.state.answer) }
 
     // ---- settings ----
@@ -74,7 +82,7 @@ class LogicTest : Shots() {
         assertTrue(app.settingsPages()[0].rows.map { it.id }.containsAll(listOf("image", "noimage", "blur"))); device.image = "no picture".toByteArray(); on { it.chooseWallpaper() }; assertEquals("the old one stays", n, app.s.wallpaper); assertEquals("Could not read that image", app.note!!.text)
         on { it.useWallpaper("") }; assertNull(app.picture); assertTrue("Roost's copy is gone", java.io.File(dir, "wallpaper").listFiles()!!.isEmpty()); assertFalse(app.settingsPages()[0].rows.any { it.id == "blur" }) }
     @Test fun theBlurIsHearths() { val a = Bitmap.createBitmap(600, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(-1); for (x in 300 until 600) for (y in 0 until 300) setPixel(x, y, 0xFF000000.toInt()) }; fun grey(b: Bitmap, x: Int): Int { return b.getPixel(x, 150) and 255 }
-        val soft = Wallpaper.blurred(a, 12); assertEquals(600, soft.width); assertEquals("no dark edge", 255, grey(soft, 0)); assertTrue(grey(soft, 300) in 90..165); assertTrue("more is softer", grey(Wallpaper.blurred(a, 30), 330) > grey(soft, 330)); assertEquals(0, grey(soft, 599)) }
+        val soft = fireBlur(a, 12); assertEquals(600, soft.width); assertEquals("no dark edge", 255, grey(soft, 0)); assertTrue(grey(soft, 300) in 90..165); assertTrue("more is softer", grey(fireBlur(a, 30), 330) > grey(soft, 330)); assertEquals(0, grey(soft, 599)) }
 
     // ---- sounds ----
     @Test fun oneSoundForOnePress() { open(); sounds.heard.clear(); press(Btn.A); assertEquals(listOf(FireSound.Select), sounds.heard); sounds.heard.clear(); press(Btn.R1); assertEquals(listOf(FireSound.Tab), sounds.heard); sounds.heard.clear(); press(Btn.B); assertEquals(listOf(FireSound.Back), sounds.heard) }
@@ -83,6 +91,6 @@ class LogicTest : Shots() {
         val s = DoubleArray(x.size + 17640) { x.getOrElse(it) { 0f }.toDouble() }; bi(s, 1.5308412300503478, -2.6509799951547297, 1.169079079921587, -1.6636551132560204, 0.7125954280732254); bi(s, 1.0, -2.0, 1.0, -1.9891696736297957, 0.9891990357870394)
         val w0 = 2 * Math.PI * 200 / 44100; val al = Math.sin(w0) / 1.414; val c = Math.cos(w0); bi(s, (1 + c) / 2 / (1 + al), -(1 + c) / (1 + al), (1 + c) / 2 / (1 + al), -2 * c / (1 + al), (1 - al) / (1 + al))
         val n = 17640; var sum = 0.0; var best = 0.0; for (i in s.indices) { sum += s[i] * s[i]; if (i >= n) sum -= s[i - n] * s[i - n]; if (sum > best) best = sum }; return 10 * log10(best / n) }
-    @Test fun theSplashIsAsLoudAsTheOthers() { val kit = listOf(FireSound.SplashHearth, FireSound.SplashWildfire, FireSound.SplashCauldron, FireSound.SplashWoodpile).map { it to loud(FireSounds.render(it)) }; val mine = RoostSplashSound.render(); val l = loud(mine); val mid = kit.map { it.second }.average(); println("LOUD " + kit.joinToString { "${it.first} %.1f".format(it.second) } + " Roost %.1f".format(l))
-        assertEquals(mid, l, 0.8); assertTrue(mine.maxOf { kotlin.math.abs(it) } <= 0.86f); assertTrue("no longer than the picture", mine.size <= 5.2 * 44100 + 1); assertTrue("silent while the rooster sleeps", mine.take((1.9 * 44100).toInt()).all { it == 0f }); assertEquals(44 + 2 * mine.size, RoostSplashSound.wav(mine).size) }
+    @Test fun theSplashIsAsLoudAsTheOthers() { val kit = listOf(FireSound.SplashHearth, FireSound.SplashWildfire, FireSound.SplashCauldron, FireSound.SplashWoodpile).map { it to loud(FireSounds.render(it)) }; val mine = FireSounds.render(FireSound.SplashRoost); val l = loud(mine); val mid = kit.map { it.second }.average(); println("LOUD " + kit.joinToString { "${it.first} %.1f".format(it.second) } + " Roost %.1f".format(l))
+        assertEquals(mid, l, 0.8); assertTrue(mine.maxOf { kotlin.math.abs(it) } <= 0.86f); assertTrue("no longer than the picture", mine.size <= 5.2 * 44100 + 1); assertTrue("silent while the rooster sleeps", mine.take((1.9 * 44100).toInt()).all { it == 0f }) }
 }
