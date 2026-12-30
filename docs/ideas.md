@@ -6,6 +6,13 @@
   flag, so the picture is opaque, and let it take the touches itself: its hints work on the same `LockModel`, the buttons still go to `LockActivity`.
 - The plain sheet while the device wakes (`Locker.cover()`) uses the same flags and gets the same fix.
 - `DeviceTest`: press Home, take real screenshots, and check that nothing of the app underneath can be seen.
+- **Home and the recent apps do nothing while Roost is locked, with or without a combination** (Paul's decision; until rc2 Home was a way out without one). No setting for it.
+  - The watcher's block (Home and recent apps gesture, notifications) also without a combination.
+  - The real Home button isn't stopped by that block: a small accessibility service swallows it, only while Roost is locked, switched on with root. Other
+    accessibility services that are on must stay on. Not sure that the G2 sends its Home button there; if not, look at LSPosed.
+  - Nobody gets locked out: the hint on the screen always unlocks by touch (without a combination), the watcher frees everything, a restart and the power menu work.
+    Test that a service that hangs or crashes lets the buttons through again. A trial still blocks nothing.
+  - `DeviceTest.c_homeIsAWayOutWithoutACombination` turns round; the texts in `README.md` and in the app that call Home a way out change too.
 - The splash plays after every finished setup, also after "Run the setup again" (new in the guide, `a5b8284`). Not when the setup is skipped, not without animations.
 - "Match Hearth" takes over Hearth's Background blur too; the slider then says "Set in Hearth". Needs a new column from Hearth's theme provider, name still to be
   settled in the guide chat (proposed: `backgroundBlur`). Without it Roost's own value counts.
