@@ -29,6 +29,8 @@ interface Device {
     fun copyText(label: String, text: String) {}
     fun vibrate() {}
     fun leave() {}
+    /** Lets the person choose a picture. [then] gets it opened, or null when it can't be read; it isn't called when nothing was chosen. */
+    fun pickImage(then: (java.io.InputStream?) -> Unit) {}
     fun hearthInstalled(): Boolean = false
     /** The texts that lie in the app itself: licences and what changed. */
     fun asset(name: String): String? = null

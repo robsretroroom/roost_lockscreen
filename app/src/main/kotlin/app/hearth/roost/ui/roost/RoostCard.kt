@@ -47,6 +47,13 @@ fun RoostCard(title: String, played: String, cover: Bitmap?, starting: Boolean, 
     }
 }
 
+/** The person's own picture, blurred before, under Hearth's veil. */
+@Composable
+fun RoostPicture(picture: Bitmap, pal: FirePal) {
+    Image(picture.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    Box(Modifier.fillMaxSize().background(pal.bg.copy(alpha = if (pal.isDark) 0.42f else 0.72f)))
+}
+
 /** What rises behind the lockscreen while a button is held: the warm light for A, the game's artwork, blurred before (the kit's fireGlow), for X. */
 @Composable
 fun RoostLight(pal: FirePal, warm: () -> Float, art: () -> Float, glow: Bitmap?) {

@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
@@ -27,11 +28,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var app: App
     private val device get() = (application as RoostApp).device
     private val h = Handler(Looper.getMainLooper())
+    // Android's own picker: Roost needs no permission and only ever sees the one picture
+    private var picked: ((java.io.InputStream?) -> Unit)? = null
+    private val picker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> val f = picked; picked = null; if (u != null) f?.invoke(runCatching { contentResolver.openInputStream(u) }.getOrNull()) }
     private val notes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { app.back() }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         app = (application as RoostApp).app; device.window = this; device.askNotes = { notes.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        device.pick = { f -> picked = f; runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).let { it.hide(WindowInsetsCompat.Type.systemBars()); it.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
         FireController.start(this); FireSounds.init(applicationContext); if (!app.s.setupDone) RoostSplashSound.init(applicationContext)
@@ -45,7 +50,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onResume() { super.onResume(); app.stillAndroid = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f; app.link.ask(applicationContext); app.back() }
-    override fun onDestroy() { if (device.window === this) { device.window = null; device.askNotes = null }; super.onDestroy() }
+    override fun onDestroy() { if (device.window === this) { device.window = null; device.askNotes = null; device.pick = null }; super.onDestroy() }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) app.touched = true; return super.dispatchTouchEvent(e) }
 

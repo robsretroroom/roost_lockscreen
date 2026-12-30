@@ -40,7 +40,7 @@ val LocalApp = staticCompositionLocalOf<App> { error("no app") }
 
 /** Everything Roost's own screens know: its settings, its pages and what it is doing. The lockscreen takes its look from here too. */
 @Stable
-class App(val device: Device, private val store: Store, dir: File, val keeper: Keeper, val io: CoroutineDispatcher = Dispatchers.IO, val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), val sounds: Sounds = Sounds()) {
+class App(val device: Device, private val store: Store, dir: File, val keeper: Keeper, val io: CoroutineDispatcher = Dispatchers.IO, val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), val sounds: Sounds = Sounds(), val wallpaper: app.hearth.roost.Wallpaper = app.hearth.roost.Wallpaper(File(dir, "wallpaper"))) {
     var s by mutableStateOf(store.load())
         private set
     /** The screens, the one that shows last; and what lies over it: dialogs and the tour. */
@@ -82,6 +82,11 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     val showsHints get() = !narrow || controller
 
     val link = HearthLink(this)
+    /** The wallpaper, blurred and ready to draw. */
+    var picture by mutableStateOf<android.graphics.Bitmap?>(null); private set
+    fun loadPicture() { val n = s.wallpaper; val l = s.bgBlur; if (n.isEmpty()) { picture = null; return }; work({ wallpaper.picture(n, l) }) { p -> if (s.wallpaper == n && s.bgBlur == l) picture = p } }
+    fun chooseWallpaper() = device.pickImage { i -> work({ i?.let { wallpaper.take(it, device.now()) } }) { n -> if (n == null) say("Could not read that image", false) else useWallpaper(n) } }
+    fun useWallpaper(n: String) { change { it.copy(wallpaper = n) }; loadPicture(); work({ wallpaper.keepOnly(n) }) {}; say(if (n.isEmpty()) "Image removed" else "Your lockscreen has a new picture") }
     val updates = Updates(this, File(dir, "updates"))
 
     // one after the other: the newest settings are the ones that stay
@@ -144,6 +149,7 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
 
     // ---- the lockscreen ----
 
+    init { loadPicture() }
     init { keeper.changed = { guard = keeper.state } }
     /** Turns Roost on or off, and says what is in the way. */
     fun turn(on: Boolean, then: (Boolean) -> Unit = {}) {

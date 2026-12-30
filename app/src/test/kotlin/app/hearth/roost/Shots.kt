@@ -55,6 +55,8 @@ class PlayDevice : Device {
     override fun installed(apk: File): Boolean? = null
     override fun copyText(label: String, text: String) { copied = text }
     override fun leave() { left = true }
+    var image: ByteArray? = null
+    override fun pickImage(then: (java.io.InputStream?) -> Unit) = then(image?.inputStream())
     override fun hearthInstalled() = hearth
     override fun asset(name: String): String? = (if (name == "licences/CHANGELOG.md" || name == "licences/NOTICE.md" || name == "licences/LICENSE") File("../" + name.substringAfter('/')) else File("../$name")).takeIf { it.isFile }?.readText()
 }
@@ -103,7 +105,7 @@ abstract class Shots {
 
     /** With Hearth there: its look and its buttons, as it says them. */
     val hearth = HearthLink.Said("Dark", "Orange", "bottom", "A", 60)
-    fun make(s: (Settings) -> Settings = { it }): App { Store(dir).save(s(Settings(setupDone = true, tourDone = true, confirmLetter = "A", autoUpdate = false))); app = App(device, Store(dir), dir, keeper, Dispatchers.Unconfined, sounds = sounds); return app }
+    fun make(s: (Settings) -> Settings = { it }): App { Store(dir).save(s(Settings(setupDone = true, tourDone = true, confirmLetter = "A", autoUpdate = false))); app = App(device, Store(dir), dir, keeper, Dispatchers.Unconfined, sounds = sounds, wallpaper = Wallpaper(File(dir, "wallpaper")) { f -> val b = android.graphics.BitmapFactory.decodeFile(f.path)!!; val (w, h) = Wallpaper.fit(b.width, b.height); Bitmap.createScaledBitmap(b, w, h, true) }); return app }
     fun open(s: (Settings) -> Settings = { it }, splash: Float? = null, before: (App) -> Unit = {}) { make(s); before(app); app.start(); app.back(); show { Root(app, splash) } }
     fun show(f: @androidx.compose.runtime.Composable () -> Unit) { rule.setContent { CompositionLocalProvider(LocalClock provides ("21:47" to 82), LocalNow provides NOW) { f() } }; settle() }
     fun settle(ms: Long = 300) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)); rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }

@@ -3,6 +3,7 @@
 ## 0.3.0-rc2
 **Firelight:** what the first test on a real device found.
 
+- Your own picture behind the lockscreen, with Hearth's Background blur. See Settings, Lockscreen.
 - With a button combination, Home no longer shows the launcher for a moment: the lockscreen's picture stays in front.
 - Setting a combination now says what comes next: Start confirms, and holding B starts over or leaves, as on the lockscreen.
 - After a restart Roost waits for Magisk. Before, it could turn itself off when root answered late.

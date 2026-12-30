@@ -58,16 +58,19 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
     private val down = LinkedHashSet<Any>()
     /** A short B is a press of the combination, a long one starts over: it is only decided when it comes up. */
     private var waiting: Place? = null
+    /** When the last press began, and whether it counted. Only for the tests: it doesn't say which button, and never goes into the log. */
+    internal var trace = ""; private set
     private var since = world.uptime(); private var goal = Btn.A; private var sentAt = -1L; private var doneAt = -1L
 
     /** The device woke, or the lockscreen came to the front: a button that is already down doesn't count. */
-    fun woke() { since = world.uptime(); if (phase == Phase.REST || phase == Phase.COMBINATION) rest() }
+    fun woke() { since = world.uptime(); trace += "; awake at $since"; if (phase == Phase.REST || phase == Phase.COMBINATION) rest() }
     private fun rest() { phase = Phase.REST; clear(); share = 0f; let(); down.clear(); note = null }
     private fun clear() { presses.clear(); entered = 0; waiting = null }
     private fun let() { holding = false; by = null }
 
     /** [id] is the button's place, or a finger. [btn]: what it does here. [at]: when it went down, in [LockWorld.uptime]. */
     fun press(id: Any, btn: Btn?, at: Long) {
+        trace = "press at $at, counts from $since" + if (id in down) ", already down" else ""
         if (at < since || id in down) return
         down += id
         when (phase) {
@@ -85,7 +88,7 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
         after()
     }
     /** The window lost the buttons: none of them is known to be down any more. */
-    fun lost() { let(); waiting = null; down.clear(); after() }
+    fun lost() { trace += "; focus lost at ${world.uptime()}"; let(); waiting = null; down.clear(); after() }
 
     /** The time goes on by [ms]. */
     fun step(ms: Long) {

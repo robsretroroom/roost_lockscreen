@@ -36,12 +36,15 @@ fun App.settingsPages(): List<SetPage> {
     val s = s; val byHearth = following; val volume = link.volume
     fun flip(id: String, title: String, sub: String?, about: String, on: Boolean, head: String? = null, locked: Boolean = false, set: (Boolean) -> Unit) = SetRow(id, title, about, sub, on = on, head = head, locked = locked) { set(!on) }
     fun locked(): () -> Unit = { say("Hearth sets this. See Settings, Hearth", null) }
-    val lock = SetPage("Lockscreen", FireCardSpec(FireIcons.moon, "Lockscreen", if (guard.on) "On, with the time in ${if (s.words) "words" else "numbers"}" else "Off", logo = { p -> RoostMark(p, RoostSpec.CARD_MARK) }), listOf(
+    val lock = SetPage("Lockscreen", FireCardSpec(FireIcons.moon, "Lockscreen", if (guard.on) "On, with the time in ${if (s.words) "words" else "numbers"}" else "Off", logo = { p -> RoostMark(p, RoostSpec.CARD_MARK) }), listOfNotNull(
         flip("on", "Roost", if (guard.on) "Android’s own lockscreen is off" else if (grants.pin) "Android has a PIN, pattern or password" else whyOff ?: "Android’s own lockscreen stays as it is", "On, Roost shows each time the device wakes, in place of Android’s own lockscreen. Off puts Android’s back as it was.", guard.on, "Roost") { v -> turn(v) },
         SetRow("try", "Try it now", "Shows your lockscreen once, as it is set here. Nothing on the device changes by it.", "Shows it once", opens = false) { tryIt() },
         SetRow("remove", "Before you uninstall Roost", "Turn Roost off first. Uninstalling can’t bring Android’s lockscreen back, only Roost can.", "Turn it off here first", opens = false) { say("Turn Roost off first, then uninstall it", null) },
         SetRow("clock", "Time", "In words the time is said the way you would say it. The exact time then stands small at the top.", value = if (s.words) "Words" else "Numbers", head = "Clock") { show(Choose(this, "Time", listOf("Words", "Numbers"), if (s.words) 0 else 1, listOf("“Just past quarter to ten”", "“21:47”")) { i -> change { it.copy(words = i == 0) } }) },
         flip("game", "Last played game", "From Hearth", "Shows the game you played last, and ${letter(Btn.X)} goes back to it. While a game is still open, ${letter(Btn.X)} is hidden, so nothing unsaved gets lost.", s.lastGame, "Game") { v -> change { it.copy(lastGame = v) } },
+        SetRow("image", "Choose an image", "Your own picture behind the lockscreen. Roost keeps a copy, so it stays when you move or delete the picture.", if (s.wallpaper.isEmpty()) "Using the background of the theme" else "Custom image in use", head = "Background") { chooseWallpaper() },
+        if (s.wallpaper.isNotEmpty()) SetRow("noimage", "Remove image", "Brings the background of the theme back. Your own picture stays where it is.", opens = false) { sounds.back(); useWallpaper("") } else null,
+        if (s.wallpaper.isNotEmpty()) SetRow("blur", "Background blur", "Softens your custom background image, as in Hearth. At 0 it is sharp.", "Softens your custom background image", value = if (s.bgBlur == 0) "Off" else "${s.bgBlur}") { show(SliderWindow(this, "Background blur", s.bgBlur, 30, 1, "") { v -> change { it.copy(bgBlur = v) }; loadPicture() }) } else null,
     ))
     val set = hasCombination
     val combination = SetPage("Button combination", FireCardSpec(FireIcons.lock, "Combination", if (set) "Your buttons unlock" else "Off"), listOfNotNull(
@@ -112,12 +115,13 @@ private fun SwatchRow(app: App) = Box(Modifier.alpha(0.6f)) { Dots(app, app.acce
 @Composable
 private fun Dots(app: App, on: Int, gap: Dp, m: @Composable (Int) -> Modifier) = Column(verticalArrangement = Arrangement.spacedBy(1.dp)) { Accents.colors.chunked(6).forEachIndexed { r, l -> Row(horizontalArrangement = Arrangement.spacedBy(gap)) { l.forEachIndexed { c, col -> val i = r * 6 + c
     Box(m(i).size(52.dp).padding(7.dp).background(col, CircleShape), contentAlignment = Alignment.Center) { if (i == on) FireIcon(FireIcons.check, androidx.compose.ui.graphics.Color(0xFF2A1B06), size = 18.dp, stroke = 3f) } } } } }
-class SliderWindow(app: App, private val title: String, start: Int, private val set: (Int) -> Unit) : Window(app, "bar") {
+/** [most] and [step] as the setting has them: 100 by 5 with [unit] "%", or 30 by 1. */
+class SliderWindow(app: App, private val title: String, start: Int, private val most: Int = 100, private val step: Int = 5, private val unit: String = "%", private val set: (Int) -> Unit) : Window(app, "bar") {
     private var v by mutableIntStateOf(start)
     override val hints get() = listOf(Hint(Btn.A, "Done"))
     override fun exists(id: String) = id == "bar" || id == "ok"; override fun home() = "bar"; override fun press(id: String) = app.close(this)
-    override fun move(dir: Btn): Boolean { settle(); if (focus.at == "bar" && (dir == Btn.LEFT || dir == Btn.RIGHT)) { val n = (v + if (dir == Btn.LEFT) -5 else 5).coerceIn(0, 100); if (n == v) return false; v = n; set(n); return true }; return super.move(dir) }
-    @Composable override fun Draw() { val lit = lit("bar"); Card(title, "$v%", gives = false, content = { Position(app, app.pal, v / 100f, Modifier.fillMaxWidth().item(this@SliderWindow, "bar", title), lit) { v = (it * 20).toInt() * 5; set(v) } }) { Pill(this@SliderWindow, "ok", "Done") } }
+    override fun move(dir: Btn): Boolean { settle(); if (focus.at == "bar" && (dir == Btn.LEFT || dir == Btn.RIGHT)) { val n = (v + if (dir == Btn.LEFT) -step else step).coerceIn(0, most); if (n == v) return false; v = n; set(n); return true }; return super.move(dir) }
+    @Composable override fun Draw() { val lit = lit("bar"); Card(title, if (v == 0 && unit.isEmpty()) "Off" else "$v$unit", gives = false, content = { Position(app, app.pal, v / most.toFloat(), Modifier.fillMaxWidth().item(this@SliderWindow, "bar", title), lit) { v = Math.round(it * most / step) * step; set(v) } }) { Pill(this@SliderWindow, "ok", "Done") } }
 }
 /** One licence on a phone, where there is no room for the text beside the list. Up and down scroll it. */
 class LicenceWindow(app: App, private val l: FireLicence) : Window(app, "ok") {

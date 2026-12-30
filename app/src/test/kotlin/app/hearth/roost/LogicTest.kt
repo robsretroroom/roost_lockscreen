@@ -68,6 +68,14 @@ class LogicTest : Shots() {
         on { x -> repeat(3) { x.tap(Place.EAST) }; x.tap(Place.UP); x.entering!!(null); repeat(3) { x.tap(Place.EAST) }; x.tap(Place.UP); x.entering!!(null) }; assertTrue("short ones are presses", keeper.combination.right(listOf(Place.EAST, Place.EAST, Place.EAST, Place.UP)))
         val d = CombinationWindow(app, CombinationWindow.Job.SET); on { it.show(d); it.tap(Place.UP); it.tap(Place.L1) }; hold(); assertTrue("it starts over", app.top === d); assertEquals("Hold to leave", d.hints[0].word); hold(); assertFalse("and leaves", app.top === d); assertNull(app.entering) }
 
+    // ---- the wallpaper ----
+    private fun file(b: Bitmap) = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    @Test fun aWallpaperOfOnesOwn() { open(); assertNull(app.picture); device.image = file(scene(3000, 1500)); on { it.chooseWallpaper() }; val n = app.s.wallpaper; assertTrue(app.wallpaper.there(n)); assertEquals("no larger than a screen needs", 1920, app.picture!!.width); assertEquals(960, app.picture!!.height); assertEquals("Hearth's default", 12, app.s.bgBlur)
+        assertTrue(app.settingsPages()[0].rows.map { it.id }.containsAll(listOf("image", "noimage", "blur"))); device.image = "no picture".toByteArray(); on { it.chooseWallpaper() }; assertEquals("the old one stays", n, app.s.wallpaper); assertEquals("Could not read that image", app.note!!.text)
+        on { it.useWallpaper("") }; assertNull(app.picture); assertTrue("Roost's copy is gone", java.io.File(dir, "wallpaper").listFiles()!!.isEmpty()); assertFalse(app.settingsPages()[0].rows.any { it.id == "blur" }) }
+    @Test fun theBlurIsHearths() { val a = Bitmap.createBitmap(600, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(-1); for (x in 300 until 600) for (y in 0 until 300) setPixel(x, y, 0xFF000000.toInt()) }; fun grey(b: Bitmap, x: Int): Int { return b.getPixel(x, 150) and 255 }
+        val soft = Wallpaper.blurred(a, 12); assertEquals(600, soft.width); assertEquals("no dark edge", 255, grey(soft, 0)); assertTrue(grey(soft, 300) in 90..165); assertTrue("more is softer", grey(Wallpaper.blurred(a, 30), 330) > grey(soft, 330)); assertEquals(0, grey(soft, 599)) }
+
     // ---- sounds ----
     @Test fun oneSoundForOnePress() { open(); sounds.heard.clear(); press(Btn.A); assertEquals(listOf(FireSound.Select), sounds.heard); sounds.heard.clear(); press(Btn.R1); assertEquals(listOf(FireSound.Tab), sounds.heard); sounds.heard.clear(); press(Btn.B); assertEquals(listOf(FireSound.Back), sounds.heard) }
     /** The loudest 0.4 seconds, as an ear near small speakers hears them: weighted as in ITU-R BS.1770, without what a handheld can't play. */

@@ -46,7 +46,9 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
     val battery = LocalClock.current?.second ?: produceState(app.device.battery()) { while (true) { delay(20_000); value = app.device.battery() } }.value
     val (h, min) = Words.of(now); val h24 = app.device.h24(); val words = app.s.words
 
-    FireBackdrop(pal) {
+    // the veil over the picture is Hearth's: the words read on any picture
+    val own = app.picture
+    FireBackdrop(pal, art = if (own == null) null else ({ RoostPicture(own, pal) })) {
         RoostLight(pal, warm, art, m.glow)
         var all by remember { mutableStateOf(IntSize.Zero) }; var card by remember { mutableStateOf(Rect.Zero) }
         Column(Modifier.fillMaxSize().onSizeChanged { all = it }.then(if (app.upright) Modifier.systemBarsPadding() else Modifier.fireClearOfCamera())) {

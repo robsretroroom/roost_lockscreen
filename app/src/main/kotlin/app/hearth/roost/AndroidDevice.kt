@@ -52,6 +52,8 @@ class AndroidDevice(private val ctx: Context) : Device {
     override fun copyText(label: String, text: String) = ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
     private val vibrator: Vibrator by lazy { ctx.getSystemService(VibratorManager::class.java).defaultVibrator }
     override fun vibrate() { runCatching { if (vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } }
+    var pick: (((java.io.InputStream?) -> Unit) -> Unit)? = null
+    override fun pickImage(then: (java.io.InputStream?) -> Unit) { pick?.invoke(then) }
     override fun leave() { window?.moveTaskToBack(true) }
     override fun hearthInstalled() = runCatching { ctx.packageManager.getPackageInfo(BuildConfig.HEARTH_PACKAGE, 0); true }.getOrDefault(false)
     override fun asset(name: String): String? = runCatching { ctx.assets.open(name).use { it.readBytes().decodeToString() } }.getOrNull()

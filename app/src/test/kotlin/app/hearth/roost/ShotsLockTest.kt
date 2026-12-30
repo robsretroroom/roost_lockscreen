@@ -50,4 +50,10 @@ class ShotsLockTest : Shots() {
     @Test fun askWrong() { keeper.combination.save(mine); lock("ask_wrong") { x -> ask(x, 0); repeat(5) { w.time += 10; x.press(Place.UP, null, w.time); x.release(Place.UP) } } }
     @Test fun askForgotten() { keeper.combination.save(mine); lock("ask_forgotten", wrong = 6, left = 581_000) { ask(it, 1) } }
     @Test fun askForgottenLight() { keeper.combination.save(mine); lock("ask_forgotten_light", "Light", wrong = 6, left = 581_000) { ask(it, 1) } }
+    /** With a picture of one's own, at Hearth's blur, sharp, and on Light. */
+    private fun picture(name: String, theme: String, blur: Int) { val f = java.io.File(dir, "wallpaper").apply { mkdirs() }; java.io.File(f, "wallpaper-1.jpg").outputStream().use { scene(1600, 900).compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }; lock(name, theme, { it.copy(wallpaper = "wallpaper-1.jpg", bgBlur = blur) }) }
+    @Test fun ownPicture() = picture("lock_picture", "Dark", 12)
+    @Test fun ownPictureAmoled() = picture("lock_picture_amoled", "AMOLED", 12)
+    @Test fun ownPictureLight() = picture("lock_picture_light", "Light", 12)
+    @Test fun ownPictureSharp() = picture("lock_picture_sharp", "Dark", 0)
 }

@@ -18,6 +18,8 @@ data class Settings(
     val sounds: Boolean = true, val soundVolume: Int = 60, val vibration: Boolean = true, val animations: Boolean = true,
     /** The time in words, or in numbers. */
     val words: Boolean = true, val lastGame: Boolean = true,
+    /** The name of Roost's copy of the wallpaper, "" for none, and Hearth's blur setting, 0 to 30. */
+    val wallpaper: String = "", val bgBlur: Int = 12,
     /** [prerelease] is null until the player chose: then a test version looks for test versions. */
     val autoUpdate: Boolean = true, val prerelease: Boolean? = null,
     val setupDone: Boolean = false, val setupStep: Int = 0, val tourDone: Boolean = false,
