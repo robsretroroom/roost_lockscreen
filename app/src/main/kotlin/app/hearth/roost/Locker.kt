@@ -1,5 +1,6 @@
 package app.hearth.roost
 
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.Intent
 import android.graphics.Bitmap
@@ -22,7 +23,10 @@ import java.lang.ref.WeakReference
  */
 class Locker(private val app: RoostApp) : Keeper {
     /** One time the lockscreen is up, from the screen going off to unlocking. */
-    inner class Session(val trial: Boolean, val open: String?, val unlocked: () -> Unit) {
+    inner class Session(val trial: Boolean, val from: Open?, val unlocked: () -> Unit) {
+        val open get() = from?.app
+        /** Something else came to the front meanwhile. */
+        var passed = false
         lateinit var model: LockModel
         /** Home and the recent apps do nothing, with or without a combination. A trial never blocks anything, and Home leaves it. */
         val firm = !trial
@@ -45,11 +49,11 @@ class Locker(private val app: RoostApp) : Keeper {
         awake.acquire(15_000)
         val s = session
         // still locked from before: begin again, with the same game behind it
-        if (s != null && !s.trial && !s.over) { begin(false, s.open, {}); s.activity?.shows(); return }
+        if (s != null && !s.trial && !s.over) { begin(false, s.from, {}); s.activity?.shows(); return }
         s?.let { end(it) }
         app.worker.execute {
             if (!app.guard.beforeLock()) return@execute
-            val open = app.guard.root.openApp(); if (open == null) app.log.add("Can’t tell which app is open")
+            val open = app.guard.root.openTask(); if (open == null) app.log.add("Can’t tell which app is open")
             // the sheet takes every touch: it only comes once the watcher is there, which ends a Roost that hangs
             if (app.guard.blocker.block()) app.main.post { if (app.guard.blocker.blocked) cover() }
             app.main.post { begin(false, open, {}); up() }
@@ -62,10 +66,10 @@ class Locker(private val app: RoostApp) : Keeper {
         session?.takeIf { !it.trial && !it.over }?.let { check(it) }
     }
 
-    private fun begin(trial: Boolean, open: String?, unlocked: () -> Unit) {
-        val old = session; val s = Session(trial, open, unlocked); old?.let { s.activity = it.activity; s.drawn = it.drawn; it.over = true }
+    private fun begin(trial: Boolean, from: Open?, unlocked: () -> Unit) {
+        val old = session; val s = Session(trial, from, unlocked); old?.let { s.passed = it.passed; s.activity = it.activity; s.drawn = it.drawn; it.over = true }
         val st = app.app.s; val g = game.takeIf { st.lastGame }
-        s.model = LockModel(world(s), app.combination, g, g?.let(::glow), LastGame.why(g, open, st.lastGame) == null, st.wrong, st.forgottenLeft); session = s
+        s.model = LockModel(world(s), app.combination, g, g?.let(::glow), LastGame.why(g, s.open, st.lastGame) == null, st.wrong, st.forgottenLeft); session = s
         if (s.firm) app.worker.execute { if (!s.over) { app.guard.blocker.block(); app.main.post { if (session === s && !s.over) { HomeKeyService.hold(true); beat(s); hang(s) } else if (session?.firm != true) free() } } }
         app.log.add(if (trial) "Trying the lockscreen" else "Locked")
     }
@@ -127,7 +131,7 @@ class Locker(private val app: RoostApp) : Keeper {
     private fun passed(s: Session) {
         if (s.model.covered()) { end(s, stays = true); return }
         if (!s.firm) { app.log.add("Left with Home"); end(s); return }
-        app.log.add("Back to the front"); runCatching { app.startActivity(intent()) }
+        s.passed = true; app.log.add("Back to the front"); runCatching { app.startActivity(intent()) }
         app.main.postDelayed({ if (session === s && !s.over && s.activity?.front != true && power.isInteractive) app.worker.execute { if (!s.over) app.guard.root.toFront(app.packageName) } }, 400)
     }
     private fun end(s: Session, stays: Boolean = false) {
@@ -135,6 +139,20 @@ class Locker(private val app: RoostApp) : Keeper {
         val a = s.activity; s.activity = null
         if (stays && a != null && !s.trial) { staying = a; app.main.postDelayed({ if (staying === a) gone() }, STAYS_MS); return }
         a?.leave(); if (!s.trial) { readGame(); buttons(1) }
+    }
+
+    private val home: String? by lazy { app.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName }
+    private fun front(o: Open?) { val t = o?.task ?: return; if (o.app == home) return; runCatching { app.getSystemService(ActivityManager::class.java).moveTaskToFront(t, ActivityManager.MOVE_TASK_NO_USER_ACTION) }.onFailure { app.log.add("The open app couldn’t be brought back: ${it.javaClass.simpleName}") } }
+    /**
+     * Back exactly where it was: Android's own gesture area at the bottom can take a finger on the hint for itself and bring the launcher to the front, behind the
+     * lockscreen. So a moment after unlocking Roost looks, twice, and if the launcher is there instead of the app that was open, that one comes back.
+     */
+    private fun backTo(o: Open?, turn: Int = 1) {
+        if (o?.task == null || o.app == home || o.app == app.packageName) return
+        app.main.postDelayed({ if (session == null && power.isInteractive) app.worker.execute {
+            val now = app.guard.root.openTask()
+            app.main.post { if (session == null) { if (now != null && now.app == home) { app.log.add("The launcher had come in front: back to the open app"); front(o) } else if (turn < 2) backTo(o, turn + 1) } }
+        } }, 250)
     }
 
     /**
@@ -159,7 +177,7 @@ class Locker(private val app: RoostApp) : Keeper {
         override fun uptime() = SystemClock.uptimeMillis()
         override fun check(entered: List<Place>, answer: (Boolean) -> Unit) { app.app.work({ app.combination.right(entered) }, answer) }
         override fun unlocked() { if (s.firm) free(); app.log.add("Unlocked"); s.unlocked() }
-        override fun leave() = end(s)
+        override fun leave() { if (s.passed && !s.trial) front(s.from); end(s); if (!s.trial) backTo(s.from) }
         override fun play(game: Game): Boolean = runCatching {
             val o = ActivityOptions.makeBasic(); if (Build.VERSION.SDK_INT >= 34) o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
             game.start!!.send(s.activity ?: app, 0, null, null, null, null, o.toBundle()); app.log.add("Asked Hearth to start the game"); true
@@ -193,7 +211,7 @@ class Locker(private val app: RoostApp) : Keeper {
     override fun on(then: (Refusal?) -> Unit) = app.worker.execute { val no = app.guard.turnOn(); app.main.post { then(no) } }
     override fun off(then: () -> Unit) = app.worker.execute { app.guard.turnOff(Off.USER); app.main.post { then() } }
     override fun root(ask: Boolean, then: (Boolean) -> Unit) = app.worker.execute { val r = app.guard.root.check(ask); if (r) app.guard.atStart(); app.main.post { then(r) } }
-    override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, app.packageName, unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }
+    override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, Open(app.packageName, null), unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }
     override fun log() = app.log.text() + "\nNow: " + controllers() + (if (state.on) ". Roost is on" else ". Roost is off")
     companion object { const val DRAWN_MS = 5000L; const val SETTLE_MS = 250L; const val SHEET_MS = 1500L; const val WAKING_MS = 3000L; const val STAYS_MS = 4000L }
 }

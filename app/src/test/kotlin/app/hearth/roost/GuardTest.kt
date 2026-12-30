@@ -57,6 +57,9 @@ class GuardTest {
         assertEquals("com.retroarch.aarch64", Root.focused("  mCurrentFocus=null\n  mFocusedApp=ActivityRecord{9f1 u0 com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture t88}")); assertEquals("app.hearth.home", Root.focused("  mCurrentFocus=Window{7a u0 app.hearth.home/app.hearth.home.MainActivity}\n"))
         assertNull(Root.focused("  mFocusedApp=null\n  mCurrentFocus=Window{1 u0 NotificationShade}")); assertNull(Root.focused("")); assertNull(Root { _, _ -> null }.openApp()) }
 
+    /** Its task too: by that number exactly the same window comes back. */
+    @Test fun whichTaskIsOpen() { assertEquals(Open("org.example.game", 12), a.root.openTask()); assertEquals(Open("com.android.settings", 9), Root.task("  mFocusedApp=null\n  mCurrentFocus=null\n  mFocusedApp=ActivityRecord{ded65e6 u0 com.android.settings/.homepage.SettingsHomepageActivity t9}")); assertEquals("without a number", Open("app.hearth.home", null), Root.task("  mCurrentFocus=Window{7a u0 app.hearth.home/app.hearth.home.MainActivity}")); assertNull(Root.task("")) }
+
     // ---- one root session ----
     @Test fun oneSessionForAll() { var opened = 0; val s = Su { opened++; ProcessBuilder("sh").start() }; assertEquals("a", s.run("echo a", 5)!!.text.trim()); assertEquals(3, s.run("(exit 3)", 5)!!.code); assertEquals("x y", s.run("printf 'x y'", 5)!!.text.trim()); assertEquals(1, opened)
         assertNull("too slow", s.run("sleep 9", 1)); assertEquals("b", s.run("echo b", 5)!!.text.trim()); assertEquals("a new one after that", 2, opened); assertNull(Su { ProcessBuilder("false").start() }.run("echo a", 3)); assertNull(Su { throw java.io.IOException("no su") }.run("echo a", 3)) }

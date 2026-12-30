@@ -6,6 +6,7 @@
 - Closing Roost in the recent apps, or "Clear all", no longer ends the lockscreen. While Roost is on it has no card there, and if the device stops it all the same, it starts again by itself. "Force stop" in Android's settings, done twice within five minutes, turns it off and brings Android's own lockscreen back.
 - Home and the recent apps do nothing while Roost is locked, with or without a button combination. For the Home button Roost switches on a small accessibility service of its own. It only listens while Roost is locked and sees no other app. Other accessibility services stay on.
 - Nothing shines through any more: the lockscreen's picture in front is fully opaque, also while the device wakes.
+- After unlocking you are always back in the app that was open, also when Android brought the launcher to the front meanwhile.
 - When root goes away while Roost is locked, Roost opens and turns itself off within seconds.
 - The ring round a held button stands clear of the word beside it.
 - Starting your last game ends in the same picture Cauldron and Skewer go on with. With "Match Hearth", the Background blur comes from Hearth too. Both need newer versions of those apps.

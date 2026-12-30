@@ -84,7 +84,7 @@ for MODE in "without a combination" "with a combination"; do
   waitfor "Roost is back by itself" 40 running; stateon && say "ok: one time is forgiven" || fail "it turned itself off after one time"
   say "---- root is gone"; fresh; lock; measured 'pkill -f "[n]c -s 127.0.0.1 -p 5577"; pkill -f "[n]c 127.0.0.1 5577"' "root goes"; usable "without root"; stateon && fail "it is still on without root" || say "ok: it turned itself off"
   say "---- its Home service is turned off from outside"; fresh; lock; adb shell settings put secure enabled_accessibility_services "$O"; sleep 2; waitfor "still there" 5 on LockActivity
-  pad 80 172; waitfor "Roost comes back to the front" 8 on LockActivity; sleep 2; pad 1300 304; [ "$MODE" = "with a combination" ] && { sleep 1; pad 80 310 311 311 310; }; waitfor "the buttons still unlock" 8 not on LockActivity; waitfor "nothing of it is left" 3 not curtain; usable "without its Home service"
+  pad 80 172; waitfor "Roost comes back to the front" 8 on LockActivity; sleep 2; pad 1300 304; [ "$MODE" = "with a combination" ] && { sleep 1; pad 80 310 311 311 310; }; waitfor "the buttons still unlock, back where it was" 8 settings; waitfor "nothing of it is left" 3 not curtain; usable "without its Home service"
   say "---- force-stopped while locked, and once more"; fresh; lock; measured 'am force-stop app.hearth.roost.debug' "Roost is force-stopped"; usable "after the force stop"
   waitfor "the helper starts it again" 20 running; waitfor "with its Home service" 25 has "$OWN"; lock 1; [ "$MODE" = "with a combination" ] || { pad 1300 304; waitfor "and it unlocks" 6 settings; }
   adb shell am force-stop $P; sleep 9; running && fail "stopped twice, and it runs again" || say "ok: stopped twice, it stays off"

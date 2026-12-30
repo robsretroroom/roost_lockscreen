@@ -13,11 +13,15 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- A moment without sleep, right after the screen went off, until the lockscreen is up -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- After unlocking: the app that was open comes back, should the launcher have come in front of it -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
 
     <!-- Given by root when Roost is turned on: Roost switches its own accessibility service, and no other, on and off -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <queries>
+        <!-- which app is the launcher -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
         <!-- Hearth: its look, its buttons and the last game -->
         <package android:name="${hearth}" />
         <!-- the source code's page -->
