@@ -45,7 +45,7 @@ When something is wrong: Settings, System, **Copy the log**, and attach it to yo
 
 - No account, no analytics, no tracking. Roost goes online only to look for a new version on GitHub, and you can turn that off.
 - **Root** is used for Android's own lockscreen (`locksettings`), blocking and freeing (`cmd statusbar`), seeing which app is open (`dumpsys window`), coming to the front, starting Roost again, and letting it switch its own accessibility service. All of it stands in
-  [`Root.kt`](app/src/main/kotlin/app/hearth/roost/guard/Root.kt), [`Watcher.kt`](app/src/main/kotlin/app/hearth/roost/guard/Watcher.kt) and [`Helper.kt`](app/src/main/kotlin/app/hearth/roost/guard/Helper.kt), as fixed commands.
+  [`Root.kt`](https://github.com/robsretroroom/roost_lockscreen/blob/firelight-kit/app/src/main/kotlin/app/hearth/roost/guard/Root.kt), [`Watcher.kt`](https://github.com/robsretroroom/roost_lockscreen/blob/firelight-kit/app/src/main/kotlin/app/hearth/roost/guard/Watcher.kt) and [`Helper.kt`](https://github.com/robsretroroom/roost_lockscreen/blob/firelight-kit/app/src/main/kotlin/app/hearth/roost/guard/Helper.kt), as fixed commands.
 - **The accessibility service** only keeps the Home button still while Roost is locked. It can't read the screen or what you type into other apps, and other accessibility services stay as they are.
 - Your combination is only kept as a salted hash, and is never in the log.
 
@@ -67,11 +67,13 @@ The design guide and the shared building blocks have their own repository, [fire
 
 ## Build
 
+Until the full 0.3.0 the code is on the branch [`firelight-kit`](https://github.com/robsretroroom/roost_lockscreen/tree/firelight-kit). After cloning that branch:
+
     git submodule update --init firelight_kit
     gradle :app:assembleDebug
 
-GitHub's ZIP files don't contain the kit, so clone the repository.
+GitHub's ZIP files don't contain the kit.
 
 ## Licence
 
-GPL 3.0, see [LICENSE](LICENSE). What it is built with: [NOTICE.md](NOTICE.md).
+GPL 3.0, see [LICENSE](LICENSE). What it is built with: [NOTICE.md](https://github.com/robsretroroom/roost_lockscreen/blob/firelight-kit/NOTICE.md).
