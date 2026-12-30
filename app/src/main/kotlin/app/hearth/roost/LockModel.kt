@@ -62,8 +62,12 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
     internal var trace = ""; private set
     private var since = world.uptime(); private var goal = Btn.A; private var sentAt = -1L; private var doneAt = -1L
 
-    /** The device woke, or the lockscreen came to the front: a button that is already down doesn't count. */
-    fun woke() { since = world.uptime(); trace += "; awake at $since"; if (phase == Phase.REST || phase == Phase.COMBINATION) rest() }
+    /**
+     * The device woke, or the lockscreen came to the front: a button that is already down doesn't count. Android can pause and resume a window for a moment without
+     * taking the buttons away; then nothing began anew, and a hold goes on.
+     */
+    fun woke() { if (!away) return; away = false; since = world.uptime(); trace += "; awake at $since"; if (phase == Phase.REST || phase == Phase.COMBINATION) rest() }
+    private var away = true
     private fun rest() { phase = Phase.REST; clear(); share = 0f; let(); down.clear(); note = null }
     private fun clear() { presses.clear(); entered = 0; waiting = null }
     private fun let() { holding = false; by = null }
@@ -88,7 +92,7 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
         after()
     }
     /** The window lost the buttons: none of them is known to be down any more. */
-    fun lost() { trace += "; focus lost at ${world.uptime()}"; let(); waiting = null; down.clear(); after() }
+    fun lost() { away = true; trace += "; focus lost at ${world.uptime()}"; let(); waiting = null; down.clear(); after() }
 
     /** The time goes on by [ms]. */
     fun step(ms: Long) {

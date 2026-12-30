@@ -36,7 +36,9 @@ class LockModelTest {
     @Test fun otherButtonsDoNothing() { val m = make(); for (p in listOf(EAST, NORTH, UP, L1, R2)) m.hold(p); assertEquals(Phase.REST, m.phase); assertEquals(0, w.free) }
     /** Only a press that begins on the lockscreen counts. */
     @Test fun aButtonAlreadyDownWhenItWoke() { val m = make(); val before = w.time; w.time += 500; m.woke(); m.down(SOUTH, at = before); m.go(2000); assertEquals(0f, m.share); assertEquals(0, w.free); m.release(SOUTH); m.hold(SOUTH); assertEquals(1, w.free) }
-    @Test fun wakingBeginsAnew() { val m = make(); m.down(SOUTH); m.go(500); m.woke(); m.go(2000); assertEquals(0f, m.share); assertEquals(0, w.free) }
+    @Test fun wakingBeginsAnew() { val m = make(); m.down(SOUTH); m.go(500); m.lost(); m.woke(); m.go(2000); assertEquals(0f, m.share); assertEquals(0, w.free) }
+    /** Android pauses and resumes the window for a moment, and the button stays with it: the hold goes on. */
+    @Test fun aMomentsPauseIsNoWaking() { c.save(mine); val m = make(); m.woke(); w.time += 100; m.down(SOUTH); m.go(500); m.woke(); m.go(450); m.release(SOUTH); assertEquals(Phase.COMBINATION, m.phase); m.tap(UP); m.woke(); assertEquals(1, m.entered) }
     @Test fun aReleaseThatNeverComes() { val m = make(); m.down(SOUTH); m.go(950); assertEquals(1, w.free); m.go(3100); assertEquals("it leaves by itself", 1, w.left) }
     @Test fun theWindowLosesItsButtons() { val m = make(); m.down(SOUTH); m.go(400); m.lost(); m.go(2000); assertEquals(0, w.free); assertEquals(0f, m.share) }
     @Test fun aFingerHoldsToo() { val m = make(); m.press("finger A", Btn.A, w.time); m.go(950); assertEquals(0, w.left); m.release("finger A"); assertEquals(1, w.left) }
@@ -57,7 +59,7 @@ class LockModelTest {
     @Test fun shortAndLongB() { c.save(mine); val m = make(); m.hold(SOUTH); m.tap(UP); m.tap(EAST); assertEquals(2, m.entered); m.down(EAST); m.go(950); assertEquals(0, m.entered); assertEquals(Phase.COMBINATION, m.phase); m.release(EAST); assertEquals("the long one wasn't also a press", 0, m.entered); m.hold(EAST); assertEquals(Phase.REST, m.phase) }
     @Test fun rollingFromB() { c.save(mine); val m = make(); m.hold(SOUTH); m.tap(UP); m.down(EAST); m.go(50); m.down(L2); m.release(EAST); m.release(L2); assertEquals("in the order they went down", 3, m.entered); m.tap(SOUTH); assertEquals(Phase.DONE, m.phase) }
     @Test fun aHeldButtonIsOnePress() { c.save(mine); val m = make(); m.hold(SOUTH); m.down(UP); repeat(20) { m.down(UP); m.go(50) }; assertEquals(1, m.entered) }
-    @Test fun wakingForgetsWhatWasEntered() { c.save(mine); val m = make(); m.hold(SOUTH); m.tap(UP); m.woke(); assertEquals(Phase.REST, m.phase); assertEquals(0, m.entered) }
+    @Test fun wakingForgetsWhatWasEntered() { c.save(mine); val m = make(); m.hold(SOUTH); m.tap(UP); m.lost(); m.woke(); assertEquals(Phase.REST, m.phase); assertEquals(0, m.entered) }
     @Test fun nothingCountsWhileItCompares() { c.save(mine); w.wait = true; val m = make(); m.hold(SOUTH); mine.forEach { m.tap(it) }; m.tap(UP); m.tap(UP); assertEquals(4, m.entered); w.later!!(); assertEquals(Phase.DONE, m.phase); assertEquals(1, w.left) }
     @Test fun swappedLettersChangeNoCombination() { c.save(mine); val m = make(); m.down(EAST, Btn.A); m.go(950); m.release(EAST); val swapped = mapOf(SOUTH to Btn.B, EAST to Btn.A); for (p in mine) { m.down(p, swapped[p]); m.go(60); m.release(p) }; assertEquals("the place counts, not the letter", 1, w.left) }
 
