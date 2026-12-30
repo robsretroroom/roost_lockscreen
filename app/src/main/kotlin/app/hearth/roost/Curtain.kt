@@ -42,6 +42,8 @@ class Curtain(private val app: RoostApp) {
     companion object {
         /** An opaque sheet over the whole screen. It takes every touch and no button, so it may only be there while the watcher runs. */
         fun params() = WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.OPAQUE)
-            .apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; title = "RoostCurtain" }
+            .apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; title = "RoostCurtain"
+                // the whole screen at all times: else it gets shorter whenever Android's bars show, its picture jumps, and what is behind shows at the edge
+                fitInsetsTypes = 0; fitInsetsSides = 0 }
     }
 }
