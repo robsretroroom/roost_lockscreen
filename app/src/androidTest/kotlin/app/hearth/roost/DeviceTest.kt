@@ -58,7 +58,7 @@ class DeviceTest {
     private fun turn(on: Boolean): Any? { var r: Any? = "none"; val l = java.util.concurrent.CountDownLatch(1); if (on) app.locker.on { r = it; l.countDown() } else app.locker.off { l.countDown() }; assertTrue(l.await(30, java.util.concurrent.TimeUnit.SECONDS)); return r }
     private fun service() = sh("dumpsys activity services ${ctx.packageName}").text.contains("LockService")
 
-    @Before fun ready() { root = true; power(true); sh("wm dismiss-keyguard"); app.combination.remove(); sh("cmd statusbar send-disable-flag none"); app.app.change { it.copy(setupDone = true, tourDone = true, wrong = 0) } }
+    @Before fun ready() { root = true; power(true); val k = ctx.getSystemService(android.app.KeyguardManager::class.java); until("Android's own lockscreen is away, as it is for somebody who opens Roost") { if (k.isKeyguardLocked) { sh("wm dismiss-keyguard"); Thread.sleep(400) }; !k.isKeyguardLocked && app.locker.session == null }; app.combination.remove(); sh("cmd statusbar send-disable-flag none"); app.app.change { it.copy(setupDone = true, tourDone = true, wrong = 0) } }
     @After fun after() { root = true; app.combination.remove(); turn(false); power(true); sh("cmd statusbar send-disable-flag none") }
 
     @Test fun a_theCommandsAreThere() { assertEquals(Out(0, "").code, sh(Root.CHECK).code); val r = app.guard.root; assertTrue(r.check()); assertEquals(false, r.lockDisabled()); assertTrue(r.setLockDisabled(true)); assertEquals(true, r.lockDisabled()); assertTrue(r.setLockDisabled(false)); openOther(); assertEquals("com.android.settings", r.openApp())

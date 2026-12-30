@@ -179,7 +179,7 @@ jobs:
         run: python3 tools/tests-ran.py app/src/androidTest/kotlin app/build/outputs/androidTest-results/connected
       - name: What went wrong
         if: failure()
-        run: grep -rhA14 "<failure" app/build/outputs/androidTest-results/connected | cut -c1-600 | head -120 || true
+        run: grep -rhA40 "<failure" app/build/outputs/androidTest-results/connected | cut -c1-600 | head -120 || true
 
   # As in Wildfire: a pre-release with the APK and its checksum, for every new version with "rc". One that exists is never touched.
   release:
