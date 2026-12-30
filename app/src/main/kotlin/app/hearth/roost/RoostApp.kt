@@ -24,7 +24,13 @@ class RoostApp : Application() {
     val worker = Executors.newSingleThreadExecutor { Thread(it, "RoostGuard").apply { isDaemon = true } }
     private val beats = Executors.newSingleThreadExecutor { Thread(it, "RoostBeat").apply { isDaemon = true } }
     /** Root's session. The tests on a real Android put their own in here before anything starts. */
-    val shell: Shell get() = given ?: Su().also { given = it }
+    val shell: Shell get() = given ?: own
+    private val own = Su { opens() }
+    /** Another one, only for the question why the screen went off: when that hangs, nothing else waits. */
+    private val aside = Su { opens() }
+    private val asker = Executors.newSingleThreadExecutor { Thread(it, "RoostAsks").apply { isDaemon = true } }
+    /** The sound when the power button turns the screen off. */
+    val offSound by lazy { OffSound(Root { c, t -> (asked ?: given ?: aside).run(c, t) }, asker, { guard.state.on && app.s.sounds }, android.os.SystemClock::elapsedRealtime, log::add) { main.post { (heard ?: app.sounds::back)() } } }
 
     override fun onCreate() {
         super.onCreate(); val dir = File(filesDir, "guard")
@@ -42,8 +48,8 @@ class RoostApp : Application() {
     /** Why Roost's process ended the last time, as Android remembers it: once in the log. */
     private fun ended() { runCatching { val e = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return; val p = getSharedPreferences("ended", 0); if (p.getLong("at", 0) == e.timestamp) return; p.edit().putLong("at", e.timestamp).apply()
         log.add("Roost ended before, at ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(e.timestamp))}: " + when (e.reason) { ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> "it was stopped"; ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> "it crashed"; ApplicationExitInfo.REASON_ANR -> "it didn’t answer"; ApplicationExitInfo.REASON_LOW_MEMORY -> "the memory was full"; ApplicationExitInfo.REASON_SIGNALED -> "signal ${e.status}"; else -> "reason ${e.reason}" }) } }
-    /** [given] and [running]: the tests on a real Android put their own in here. */
-    companion object { @Volatile var given: Shell? = null; @Volatile var running: Long? = null }
+    /** All of these are for the tests on a real Android: [given] in place of root, [asked] for the question why the screen went off alone, [heard] in place of the sound; [opens] opens a root session. */
+    companion object { @Volatile var given: Shell? = null; @Volatile var running: Long? = null; @Volatile var asked: Shell? = null; @Volatile var heard: (() -> Unit)? = null; @Volatile var opens: () -> Process = { ProcessBuilder("su").redirectErrorStream(false).start() } }
 }
 
 /** Android, for the guard. */

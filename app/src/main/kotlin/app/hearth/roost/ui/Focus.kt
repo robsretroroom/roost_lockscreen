@@ -114,6 +114,8 @@ abstract class Layer(val app: App, first: String = "") {
     abstract fun home(): String
     /** A, or a tap. */
     abstract fun press(id: String)
+    /** Whether A does nothing on it, because it can't be changed here. */
+    open fun dead(id: String) = false
     /** A held, or a long tap. */
     open fun holds(id: String) = false
     open fun hold(id: String) {}

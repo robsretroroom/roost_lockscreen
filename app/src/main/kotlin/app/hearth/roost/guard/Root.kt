@@ -16,7 +16,7 @@ fun interface Shell { fun run(cmd: String, timeoutSec: Long): Out? }
  * Magisk's su: one session that stays open, so Magisk asks and reports once and not for every command. When it ends, or a command takes too
  * long, the next command opens a new one. [open] starts the session; the tests put a shell without root in there.
  */
-class Su(private val open: () -> Process = { ProcessBuilder("su").redirectErrorStream(false).start() }) : Shell {
+class Su(private val open: () -> Process) : Shell {
     private class Session(val p: Process) {
         val lines = LinkedBlockingQueue<String>()
         init {
@@ -68,6 +68,9 @@ class Root(private val shell: Shell) {
     fun focus(): Focus? = shell.run(OPEN_APP, 4)?.takeIf { it.code == 0 }?.text?.let(::where)
     enum class Focus { LOCK, NOWHERE, APP }
 
+    /** Why the screen went off the last time, in Android's own word such as "power_button" or "timeout". Null when it doesn't say clearly. */
+    fun sleepReason(): String? = shell.run(SLEEP_REASON, 2)?.takeIf { it.code == 0 }?.text?.let(::reason)
+
     /** Brings Roost's lockscreen to the front where Android didn't let the app itself do it. */
     fun toFront(app: String): Boolean = APP.matches(app) && shell.run("am start --user current -n $app/app.hearth.roost.LockActivity", 5)?.let { it.code == 0 && !it.text.contains("Error") } == true
 
@@ -87,6 +90,11 @@ class Root(private val shell: Shell) {
         const val LOCK_OFF = "locksettings set-disabled true"
         const val LOCK_ON = "locksettings set-disabled false"
         const val OPEN_APP = "dumpsys window displays | grep -E 'mFocusedApp=|mCurrentFocus='"
+        /** Android 13 and newer call it mLastGlobalSleepReason, Android 12 mLastSleepReason. */
+        const val SLEEP_REASON = "dumpsys power | grep -E 'mLast(Global)?SleepReason='"
+        private val REASON = Regex("mLast(?:Global)?SleepReason=(\\S*)"); private val WORD = Regex("[a-z][a-z_]{0,39}")
+        /** One clear word, or null: also when Android names two different ones, or only a number. */
+        fun reason(dump: String): String? = REASON.findAll(dump).map { it.groupValues[1] }.toSet().singleOrNull()?.takeIf(WORD::matches)
         private val APP = Regex("app\\.hearth\\.roost(\\.debug)?")
         private val DIR = Regex("/[A-Za-z0-9._/-]{1,180}")
         private val PKG = Regex("u\\d+ ([A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+)/")

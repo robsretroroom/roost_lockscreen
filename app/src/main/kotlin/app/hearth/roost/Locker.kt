@@ -54,7 +54,9 @@ class Locker(private val app: RoostApp) : Keeper {
 
     // ---- the screen ----
 
-    fun screenOff() {
+    /** The sound comes last: by then everything that locks is on its way, and none of it waits. */
+    fun screenOff() { lock(); app.offSound.went() }
+    private fun lock() {
         awake.acquire(15_000)
         val s = session
         // still locked from before: begin again, with the same game behind it
@@ -212,7 +214,7 @@ class Locker(private val app: RoostApp) : Keeper {
     fun controllers(): String { val l = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.filter { it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD || it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }; return if (l.isEmpty()) "Android sees no controller" else "Controllers: " + l.joinToString { it.name } }
 
     /** After a start Magisk may take a while: root is asked for beforehand, so the first time the screen goes off nothing waits for it. */
-    fun warm(turn: Int = 1) { app.worker.execute { if (app.guard.root.check()) { if (turn > 1) app.log.add("Root answered at try $turn"); app.guard.settle() } else if (turn < 30 && app.guard.state.on) app.main.postDelayed({ warm(turn + 1) }, 3000) else app.log.add("Root doesn’t answer") } }
+    fun warm(turn: Int = 1) { app.worker.execute { if (app.guard.root.check()) { if (turn > 1) app.log.add("Root answered at try $turn"); app.guard.settle(); app.offSound.warm() } else if (turn < 30 && app.guard.state.on) app.main.postDelayed({ warm(turn + 1) }, 3000) else app.log.add("Root doesn’t answer") } }
 
 
     private fun world(s: Session) = object : LockWorld {
@@ -252,7 +254,7 @@ class Locker(private val app: RoostApp) : Keeper {
     override val state get() = app.guard.state
     override var changed: () -> Unit = {}
     fun guardChanged() { changed(); if (!app.guard.state.on) session?.takeIf { !it.trial }?.let { end(it) } }
-    override fun on(then: (Refusal?) -> Unit) = app.worker.execute { val no = app.guard.turnOn(); app.main.post { then(no) } }
+    override fun on(then: (Refusal?) -> Unit) = app.worker.execute { val no = app.guard.turnOn(); if (no == null) app.offSound.warm(); app.main.post { then(no) } }
     override fun off(then: () -> Unit) = app.worker.execute { app.guard.turnOff(Off.USER); app.main.post { then() } }
     override fun root(ask: Boolean, then: (Boolean) -> Unit) = app.worker.execute { val r = app.guard.root.check(ask); if (r) app.guard.atStart(); app.main.post { then(r) } }
     override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, Open(app.packageName, null), unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }

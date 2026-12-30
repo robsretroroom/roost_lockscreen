@@ -74,6 +74,8 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     var entering by mutableStateOf<((Place?) -> Unit)?>(null)
     /** And here when it is let go. */
     var letGo: ((Place) -> Unit)? = null
+    /** No room for a licence's text beside the list. */
+    var licencesNarrow by mutableStateOf(false)
     var systemDark by mutableStateOf(true)
     var stillAndroid by mutableStateOf(false)
     val animate get() = s.animations && !stillAndroid
@@ -105,6 +107,8 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     }
     val accent: Int get() = if (following) Accents.names.indexOf(s.hearthAccent).coerceAtLeast(0) else s.accent.coerceIn(0, Accents.colors.lastIndex)
     val hearthSetsButtons get() = s.hearthButtons && s.hearthConfirm.isNotEmpty() && link.there
+    /** Which of [THEMES] is in use: the one chosen here, or what Hearth's looks like right now. */
+    val themeNow: String get() = if (following) when (fireModeOf(s.hearthTheme, systemDark)) { FireMode.Light -> "Light"; FireMode.Amoled -> "AMOLED"; else -> "Dark" } else s.theme
     val letters: FireLetters get() {
         val b = if (hearthSetsButtons) s.hearthConfirm == "right" else s.confirmIsB
         val l = if (hearthSetsButtons && s.hearthLetter.isNotEmpty()) s.hearthLetter else s.confirmLetter
@@ -138,7 +142,7 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
         if (again) return
         sounds.once {
             when (b) {
-                Btn.A -> { t.settle(); sounds.select(); t.press(t.focus.at) }
+                Btn.A -> { t.settle(); if (!t.dead(t.focus.at)) { sounds.select(); t.press(t.focus.at) } }
                 Btn.B -> { sounds.back(); t.back() }
                 else -> if (t.button(b)) { if (b == Btn.L1 || b == Btn.R1) sounds.tab() else sounds.select() }
             }

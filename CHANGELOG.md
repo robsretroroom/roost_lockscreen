@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0-rc5
+**Firelight:** the settings in the family's order, and a sound for the power button.
+
+- When the power button turns the screen off, Roost plays the soft sound for "back". It stays silent when the screen goes off by itself. "Interface sounds" turns it off.
+- The settings stand in the same order as in the other Firelight apps. The themes are rows of their own instead of a window. Everything you set stays.
+- System ends with "About Roost", "Source code" and "Licences".
+- What Hearth sets says why it is locked and where to change it. A does nothing there, and the hint for it goes. The accent colours can be looked through too.
+- On a 4:3 screen and on a phone each licence has a page of its own.
+- The start of your last game is ready for the next versions of Cauldron and Skewer, which say a little later that their card is there.
+
+For developers: this version uses kit 40, https://github.com/robsretroroom/firelight_kit/tree/56e4fca
+
 ## 0.3.0-rc4
 **Firelight:** starting your last game without a gap.
 

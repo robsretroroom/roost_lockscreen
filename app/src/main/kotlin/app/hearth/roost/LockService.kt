@@ -14,6 +14,7 @@ import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import app.hearth.roost.firelight.FireSounds
 
 /** Listens for the screen while Roost is on: when it goes off, the lockscreen comes up behind it. */
 class LockService : Service() {
@@ -24,7 +25,7 @@ class LockService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
     override fun onCreate() {
-        super.onCreate(); Notes.channels(this)
+        super.onCreate(); Notes.channels(this); runCatching { FireSounds.init(applicationContext) }
         if (Build.VERSION.SDK_INT >= 34) startForeground(Notes.ON, Notes.on(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(Notes.ON, Notes.on(this))
         registerReceiver(screen, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
         runCatching { contentResolver.registerContentObserver(LastGame.changes, true, games) }; app.locker.readGame()

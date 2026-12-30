@@ -44,7 +44,7 @@ When something is wrong: Settings, System, **Copy the log**, and attach it to yo
 ## Privacy and safety
 
 - No account, no analytics, no tracking. Roost goes online only to look for a new version on GitHub, and you can turn that off.
-- **Root** is used for Android's own lockscreen (`locksettings`), blocking and freeing (`cmd statusbar`), seeing which app is open (`dumpsys window`), coming to the front, starting Roost again, and letting it switch its own accessibility service. All of it stands in
+- **Root** is used for Android's own lockscreen (`locksettings`), blocking and freeing (`cmd statusbar`), seeing which app is open (`dumpsys window`) and why the screen went off (`dumpsys power`), coming to the front, starting Roost again, and letting it switch its own accessibility service. All of it stands in
   [`Root.kt`](https://github.com/robsretroroom/roost_lockscreen/blob/firelight-kit/app/src/main/kotlin/app/hearth/roost/guard/Root.kt), [`Watcher.kt`](https://github.com/robsretroroom/roost_lockscreen/blob/firelight-kit/app/src/main/kotlin/app/hearth/roost/guard/Watcher.kt) and [`Helper.kt`](https://github.com/robsretroroom/roost_lockscreen/blob/firelight-kit/app/src/main/kotlin/app/hearth/roost/guard/Helper.kt), as fixed commands.
 - **The accessibility service** only keeps the Home button still while Roost is locked. It can't read the screen or what you type into other apps, and other accessibility services stay as they are.
 - Your combination is only kept as a salted hash, and is never in the log.

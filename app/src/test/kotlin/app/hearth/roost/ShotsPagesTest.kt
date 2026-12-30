@@ -31,8 +31,15 @@ class ShotsPagesTest : Shots() {
     @Test @Config(qualifiers = PHONE) fun homePhone() { open(); shot("settings_phone") }
     @Test @Config(qualifiers = SQUARE) fun lockSquare() { open(); on { it.open(SettingsPage(it, 0)) }; shot("settings_lock_43") }
     @Test fun licences() { open(); on { it.open(LicencesScreen(it, it.licences())) }; shot("licences") }
+    /** On a narrow screen the list comes first, and a text has a page of its own. */
+    private fun narrowLicences(end: String) { open({ it.copy(controller = 1) }); on { it.open(LicencesScreen(it, it.licences())) }; repeat(3) { press(Btn.DOWN) }; shot("licences_$end"); press(Btn.A); shot("licence_$end") }
+    @Test @Config(qualifiers = SQUARE) fun licencesSquare() = narrowLicences("43")
+    @Test @Config(qualifiers = PHONE) fun licencesPhone() = narrowLicences("phone")
+    /** What Hearth sets, with the focus on a theme and on a colour. */
+    @Test fun lookByHearth() { device.hearth = true; make { it.copy(matchHearth = true, hearthButtons = true) }; app.link.take(hearth); app.start(); show { Root(app) }; on { it.open(SettingsPage(it, 3)) }; shot("settings_look_hearth"); repeat(4) { press(Btn.DOWN) }; press(Btn.RIGHT); shot("settings_look_hearth_colour") }
+    @Test fun lookEnd() { open(); on { it.open(SettingsPage(it, 3)) }; repeat(10) { press(Btn.DOWN) }; shot("settings_look_end") }
     @Test fun tour() { open({ it.copy(tourDone = false) }); for (i in 1..5) { settle(500); shot("tour$i"); press(Btn.A) } }
     @Test fun tourLight() { open({ it.copy(tourDone = false, theme = "Light") }); press(Btn.A); shot("tour2_light") }
-    @Test fun windows() { open(); on { it.show(it.pinQuestion()) }; shot("window_pin"); on { it.closeAll(); it.show(CombinationWindow(it, CombinationWindow.Job.SET)); it.tap(Place.UP); it.tap(Place.UP) }; shot("window_combination"); on { repeat(3) { _ -> it.tap(Place.UP) } }; shot("window_combination_confirm"); on { it.entering!!(null); repeat(5) { _ -> it.tap(Place.UP) } }; shot("window_combination_again"); on { it.entering = null; it.closeAll(); it.show(ChangesWindow(it, it.changesText()!!)) }; shot("window_changes"); on { it.closeAll(); it.show(CrashScreen(it, "x")) }; shot("window_crash"); on { it.closeAll(); it.show(SliderWindow(it, "Background blur", 12, 30, 1, "") {}) }; shot("window_blur") }
+    @Test fun windows() { open(); on { it.show(it.pinQuestion()) }; shot("window_pin"); on { it.closeAll(); it.show(CombinationWindow(it, CombinationWindow.Job.SET)); it.tap(Place.UP); it.tap(Place.UP) }; shot("window_combination"); on { repeat(3) { _ -> it.tap(Place.UP) } }; shot("window_combination_confirm"); on { it.entering!!(null); repeat(5) { _ -> it.tap(Place.UP) } }; shot("window_combination_again"); on { it.entering = null; it.closeAll(); it.show(ChangesWindow(it, it.changesText()!!)) }; shot("window_changes"); on { it.closeAll(); it.show(AboutWindow(it)) }; shot("window_about"); on { it.closeAll(); it.show(CrashScreen(it, "x")) }; shot("window_crash"); on { it.closeAll(); it.show(SliderWindow(it, "Background blur", 12, 30, 1, "") {}) }; shot("window_blur") }
     @Test fun wallpaperRows() { open({ it.copy(wallpaper = "x") }); on { it.open(SettingsPage(it, 0)) }; repeat(6) { press(Btn.DOWN) }; shot("settings_lock_picture") }
 }

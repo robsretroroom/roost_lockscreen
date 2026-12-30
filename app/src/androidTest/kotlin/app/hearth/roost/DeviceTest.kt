@@ -64,7 +64,7 @@ class DeviceTest {
     private fun service() = sh("dumpsys activity services ${ctx.packageName}").text.contains("LockService")
 
     @Before fun ready() { root = true; power(true); val k = ctx.getSystemService(android.app.KeyguardManager::class.java); until("Android's own lockscreen is away, as it is for somebody who opens Roost") { if (k.isKeyguardLocked) { sh("wm dismiss-keyguard"); Thread.sleep(400) }; !k.isKeyguardLocked && app.locker.session == null }; app.combination.remove(); sh("cmd statusbar send-disable-flag none"); app.app.change { it.copy(setupDone = true, tourDone = true, wrong = 0) } }
-    @After fun after() { root = true; app.combination.remove(); turn(false); power(true); sh("cmd statusbar send-disable-flag none") }
+    @After fun after() { root = true; RoostApp.asked = null; RoostApp.heard = null; app.app.change { it.copy(sounds = true) }; sh("settings put system screen_off_timeout 600000"); app.combination.remove(); turn(false); power(true); sh("cmd statusbar send-disable-flag none") }
 
     @Test fun a_theCommandsAreThere() { assertEquals(Out(0, "").code, sh(Root.CHECK).code); val r = app.guard.root; assertTrue(r.check()); assertEquals(false, r.lockDisabled()); assertTrue(r.setLockDisabled(true)); assertEquals(true, r.lockDisabled()); assertTrue(r.setLockDisabled(false)); openOther(); assertEquals("com.android.settings", r.openApp())
         assertFalse("nothing is blocked yet: ${flags()}", blocked()); assertEquals(0, sh(Watcher.BLOCK).code); assertTrue("Android blocks: ${flags()}", blocked()); assertEquals(0, sh(Watcher.FREE).code); assertFalse("and frees: ${flags()}", blocked()) }
@@ -89,6 +89,19 @@ class DeviceTest {
         val m = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") ctx.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(0).getRealMetrics(it) }; val u = unit(m.widthPixels.toFloat(), m.heightPixels.toFloat(), m.density)
         // the hint stands at the right end of the bar; its key is somewhere there, whatever the word's width
         val y = (m.heightPixels - 28 * u).toInt(); var x = (m.widthPixels - 40 * u).toInt(); sh("input swipe $x $y $x $y 1500"); until("a finger unlocked it, round $round") { app.locker.session == null && front() == "com.android.settings" } } }
+
+    /** Back, once, when the power button turns the screen off; silent when it goes off by itself, when nobody says why, with the sounds off and with Roost off. Locking never waits. */
+    @Test fun m_theSoundOfThePowerButton() { val heard = java.util.concurrent.atomic.AtomicInteger(); RoostApp.heard = { heard.incrementAndGet() }; val screen = ctx.getSystemService(android.os.PowerManager::class.java); fun said(t: String) = app.log.text().lines().count { t in it }
+        fun off(what: String, ms: Long = 10_000, press: Boolean = true) { until("$what: the screen is on") { screen.isInteractive }; if (press) sh("input keyevent KEYCODE_POWER"); until("$what: the screen goes off", ms) { !screen.isInteractive } }
+        fun locks(what: String, n: Int) { until("$what: locked") { lockFront() && blocked() }; Thread.sleep(2500); assertEquals("$what\n${sh("dumpsys power | grep -i reason").text}\n${app.log.text().lines().takeLast(8).joinToString("\n")}", n, heard.get()); power(true); awake() }
+        fun unlock() { hold(); until("unlocked") { app.locker.session == null && !lockFront() }; until("free", 4000) { !blocked() } }
+        openOther(); assertNull(turn(true)); println("SLEEP ${sh(Root.SLEEP_REASON).text}"); off("the power button"); locks("the power button", 1); off("the lockscreen is there already"); locks("the lockscreen is there already", 2); unlock(); assertEquals("unlocking is no press of the power button", 2, heard.get())
+        val self = said("by itself (timeout)"); sh("settings put system screen_off_timeout 1000"); off("by itself", 60_000, press = false); sh("settings put system screen_off_timeout 600000"); locks("by itself", 2); assertEquals("Android says why", self + 1, said("by itself (timeout)")); unlock()
+        val asks = java.util.concurrent.atomic.AtomicInteger(); RoostApp.asked = Shell { _, _ -> asks.incrementAndGet(); Out(0, "") }; off("the reason not known"); locks("the reason not known", 2); assertEquals(1, asks.get()); unlock()
+        RoostApp.asked = Shell { _, _ -> throw IllegalStateException() }; off("the question fails"); locks("the question fails", 2); unlock()
+        RoostApp.asked = Shell { _, _ -> Thread.sleep(9000); Out(0, "mLastGlobalSleepReason=power_button") }; off("the question hangs"); val t = SystemClock.uptimeMillis(); until("locked all the same", 5000) { lockFront() && blocked() }; println("LOCKED ${SystemClock.uptimeMillis() - t} ms while the question hangs"); locks("the question hangs", 2); unlock(); Thread.sleep(7000); assertEquals("nor later", 2, heard.get())
+        RoostApp.asked = Shell { c, _ -> asks.incrementAndGet(); sh(c) }; asks.set(0); app.app.change { it.copy(sounds = false) }; off("Interface sounds off"); locks("Interface sounds off", 2); unlock(); app.app.change { it.copy(sounds = true) }
+        turn(false); asks.set(0); off("Roost is off"); Thread.sleep(2500); assertEquals("Roost is off", 2, heard.get()); assertEquals("nobody asks", 0, asks.get()); power(true) }
 
     /** Roost's own service goes on and off, and somebody else's stays. */
     @Test fun k_otherServicesStay() { val r = ctx.contentResolver; val key = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES; fun now() = android.provider.Settings.Secure.getString(r, key).orEmpty()

@@ -36,5 +36,8 @@ You release it yourself. **Stop before the release and report first** when backu
 locked out, or when something contradicts a decision of Paul's; then ask before you change anything there. New ideas go on the list, not into the app.
 **A full release and any push to `main` only on Paul's word.** Few questions, short answers.
 
+**Going back by going forward:** never offer or build an older version, because Android refuses it without root and older versions may not read the newer data. When a version is bad, the last good one is
+released again under a higher number, after checking that it reads what the bad one wrote. Everyone then gets it through "Update".
+
 `docs/STATUS.md` changes with every version and every decision; what is done goes out, git keeps it. Never copy the guide, point to it. The repository is public: no keys, no passwords,
 nothing private. The signing key is Paul's and lies in the repository's secrets: never ask for it.

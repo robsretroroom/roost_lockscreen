@@ -127,6 +127,8 @@ for MODE in "without a combination" "with a combination"; do
   say "---- the game's app shows its card: the picture stays until then, and not longer"; game shows 1; fresh; lock
   adb shell am broadcast -a app.hearth.roost.CARD_SHOWS -p $P > /dev/null; sleep 1; on LockActivity && curtain && say "ok: without a start the broadcast does nothing" || fail "a broadcast from anywhere took the picture away"
   start_ 1700 3600 ':' "the card is there after two seconds"; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after the start"
+  say "---- it says so 600 ms after its card is there, as Cauldron and Skewer do at the latest"; game later 1; fresh; lock; start_ 900 3600 ':' "the card is there, and 600 ms later it says so"; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after a card that says so later"
+  say "---- it says so too late: five seconds stay five seconds"; game toolate 1; fresh; lock; start_ 3500 $LIMIT ':' "too late"; waitfor "the game is in front" 4 ingame; usable "after a card that came too late"
   say "---- an app that doesn't know the card"; game silent 0; fresh; lock; start_ 0 2500 ':' "the picture goes when its card has arrived"; waitfor "the game is in front" 4 ingame; usable "after a start without the card"
   say "---- the game's app never answers"; game silent 1; fresh; lock; start_ 3500 $LIMIT ':' "it says nothing"; waitfor "the game is in front" 4 ingame; usable "after no answer"
   say "---- while the picture waits: Roost is killed"; fresh; lock; start_ 0 $LIMIT 'kill -9 $P' "killed while it waits"; usable "killed while it waited"

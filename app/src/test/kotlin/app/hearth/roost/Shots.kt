@@ -58,6 +58,8 @@ class PlayDevice : Device {
     var image: ByteArray? = null
     override fun pickImage(then: (java.io.InputStream?) -> Unit) = then(image?.inputStream())
     override fun hearthInstalled() = hearth
+    val pages = ArrayList<String>()
+    override fun openPage(url: String) { pages += url }
     override fun asset(name: String): String? = (if (name == "licences/CHANGELOG.md" || name == "licences/NOTICE.md" || name == "licences/LICENSE") File("../" + name.substringAfter('/')) else File("../$name")).takeIf { it.isFile }?.readText()
 }
 /** Turns the lockscreen on and off without one. */
