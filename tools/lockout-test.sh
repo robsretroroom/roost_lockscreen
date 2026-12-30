@@ -59,7 +59,7 @@ fresh() {
 put() { for f in guard.json settings.json test-root combination.json; do if [ -f /tmp/lo/$f ]; then adb push /tmp/lo/$f /data/local/tmp/$f > /dev/null; sh_ "cp /data/local/tmp/$f $F/$f; chown $U:$U $F/$f; restorecon $F/$f"; else sh_ "rm -f $F/$f"; fi; done; }
 
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk > /dev/null || exit 1; adb install -r -g -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null || exit 1
-adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system screen_off_timeout 600000; adb shell wm dismiss-keyguard
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system screen_off_timeout 600000; adb shell wm dismiss-keyguard; adb shell settings put global hide_error_dialogs 1; adb shell input keyevent KEYCODE_BACK
 adb shell am start -W -n $P/app.hearth.roost.MainActivity > /dev/null; sleep 4; adb shell am force-stop $P; U=$(sh_ "stat -c %u $F" | tail -1)
 read -r W H < <(adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' '); mkdir -p /tmp/lo
 echo '{"setupDone":true,"tourDone":true,"autoUpdate":false,"confirmLetter":"A","animations":true}' > /tmp/lo/settings.json; echo '{"on":true,"before":"on"}' > /tmp/lo/guard.json; : > /tmp/lo/test-root

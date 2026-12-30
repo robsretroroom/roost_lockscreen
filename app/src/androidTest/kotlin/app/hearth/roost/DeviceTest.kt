@@ -36,7 +36,7 @@ class DeviceTest {
             ParcelFileDescriptor.AutoCloseOutputStream(p[1]).use { it.write("{\n$script\n} < /dev/null\nr=\$?\necho\necho roost-end \$r\n".toByteArray()) }
             ParcelFileDescriptor.AutoCloseInputStream(p[2]).use { e -> val t = ParcelFileDescriptor.AutoCloseInputStream(p[0]).use { it.readBytes().decodeToString() }; val err = e.readBytes().decodeToString(); val i = t.lastIndexOf("roost-end "); if (i < 0) return Out(-1, "$t$err"); return Out(t.substring(i + 10).trim().toInt(), t.substring(0, i).trimEnd()) }
         }
-        @BeforeClass @JvmStatic fun before() { RoostApp.given = shell; sh("appops set ${ins.targetContext.packageName} SYSTEM_ALERT_WINDOW allow; pm grant ${ins.targetContext.packageName} android.permission.POST_NOTIFICATIONS; settings put system screen_off_timeout 600000; locksettings set-disabled false\n# Android's one-time hint about full screen, long seen on a device that is in use\nsettings put secure immersive_mode_confirmations confirmed") }
+        @BeforeClass @JvmStatic fun before() { RoostApp.given = shell; sh("appops set ${ins.targetContext.packageName} SYSTEM_ALERT_WINDOW allow; pm grant ${ins.targetContext.packageName} android.permission.POST_NOTIFICATIONS; settings put system screen_off_timeout 600000; settings put global hide_error_dialogs 1; locksettings set-disabled false\n# Android's one-time hint about full screen, long seen on a device that is in use\nsettings put secure immersive_mode_confirmations confirmed") }
         /** While false there is no root, as after it was taken away in Magisk. */
         @Volatile var root = true
         /** Android's sign for "Home is blocked", StatusBarManager.DISABLE_HOME. */
@@ -44,7 +44,7 @@ class DeviceTest {
         val shell = Shell { cmd, _ -> if (root) sh(cmd) else null }
     }
     private val ctx: Context get() = ins.targetContext; private val app get() = ctx.applicationContext as RoostApp
-    private fun until(what: String, ms: Long = 10_000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (SystemClock.uptimeMillis() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError("still waiting: $what\nfront: ${front()}\n${sh("dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp=|mFocusedWindow'").text}\nsession: ${app.locker.session?.let { "drawn ${it.drawn}, front ${it.activity?.front}, focus ${it.activity?.hasWindowFocus()}, ${it.model.phase} ${it.model.share}, ${it.model.trace}" }}\nlog:\n${app.log.text().lines().takeLast(12).joinToString("\n")}") }
+    private fun until(what: String, ms: Long = 10_000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (SystemClock.uptimeMillis() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError("still waiting: $what\nfront: ${front()}\n${sh("dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp=|mFocusedWindow'").text}\nsession: ${app.locker.session?.let { "drawn ${it.drawn}, front ${it.activity?.front}, focus ${it.activity?.hasWindowFocus()}, ${it.model.phase} ${it.model.share}, ${it.model.trace}" }}\nlog:\n${app.log.text().lines().takeLast(12).joinToString("\n")}\nAndroid:\n${sh("logcat -b events -d | grep -E 'wm_(create|resume|pause|stop|finish|set_resumed|task)|am_anr|input_focus|am_crash' | tail -40 | cut -c1-220").text}") }
     private fun front(): String? = Root(shell2).openApp()
     private val shell2 = Shell { cmd, _ -> sh(cmd) }
     private fun lockFront() = sh("dumpsys window displays | grep mFocusedApp=").text.contains("LockActivity")
