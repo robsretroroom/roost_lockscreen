@@ -5,6 +5,7 @@
 
 - The game's card stays over everything until the same card stands on the game's own screen: no status bar, no jump and no dark flash in between, five seconds at most. This needs Hearth 0.3.0-rc25 with Cauldron 0.3.0-rc23 or Skewer 0.3.0-rc11. With every other app the card goes as before, but never before it has arrived in the middle.
 - When no game follows after all, the lockscreen comes back and says "The game didn't open". With a button combination it is asked for again.
+- The lockscreen's picture no longer moves when Android shows its bars for a moment.
 - If the screen goes off while a game starts, the device is locked as always.
 - In the setup on a phone held upright, Back and Next stand clear of Android's own bar and above an open keyboard.
 

@@ -59,7 +59,8 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
         Box(Modifier.fillMaxSize().alpha(if (m.glow == null) 1f - go else 1f)) { Image(own.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop); FireVeil(pal) } })) {
         FireHoldLight(pal, warm, art, m.glow)
         var all by remember { mutableStateOf(IntSize.Zero) }; var card by remember { mutableStateOf(Rect.Zero) }
-        Column(Modifier.fillMaxSize().onSizeChanged { all = it }.then(if (app.upright) Modifier.systemBarsPadding() else Modifier.fireClearOfCamera())) {
+        // only clear of the camera: Android's bars come and go while another app is on its way to the front, and nothing here may jump with them
+        Column(Modifier.fillMaxSize().onSizeChanged { all = it }.then(if (app.upright) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier.fireClearOfCamera())) {
             FireHeader(Modifier.alpha(rest), side = app.side, right = {
                 // in numbers the clock itself says the exact time
                 if (words) FireStatus(Words.clock(now, h24), battery, pal) else if (battery != null) Txt("$battery%", FireType.BODY, pal.sub)
