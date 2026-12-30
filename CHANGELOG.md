@@ -7,6 +7,7 @@
 - With a button combination, Home no longer shows the launcher for a moment: the lockscreen's picture stays in front.
 - Setting a combination now says what comes next: Start confirms, and holding B starts over or leaves, as on the lockscreen.
 - After a restart Roost waits for Magisk. Before, it could turn itself off when root answered late.
+- A hold no longer ends when Android only pauses the lockscreen for a moment.
 - After unlocking, Roost checks that the buttons reach the open app again. If not, it closes its lockscreen once more and writes it into the log.
 - The log also says which controllers Android sees.
 

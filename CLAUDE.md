@@ -6,6 +6,7 @@ Before you change anything on screen, read `firelight_kit/FIRELIGHT.md`. Use the
 
 - `guard/` (in `app/src/main/kotlin/app/hearth/roost/`) makes sure nobody gets locked out: the watcher outside Roost's process, turning on and off, crashes, Android's own
   lockscreen, the combination. A change there needs a test in `WatcherTest`, `GuardTest` or `CombinationTest`, and one in `DeviceTest` where Android itself has a say.
+- `tools/restart-test.sh` restarts a real Android with Roost on: run it (it is part of the full check) after any change to `Locker.kt`, `LockActivity.kt` or `LockService.kt`.
 - Every root command is a fixed template in `Root.kt` or `Watcher.kt`. No text from outside ever reaches the shell.
 - `LockModel.kt` is what the lockscreen does, `Locker.kt` brings it up and takes it away, `ui/LockScreen.kt` draws it.
 - `ui/roost/` holds the parts the kit doesn't have yet, each marked `// moves to kit 38`. No other file has a size or a colour of its own.
