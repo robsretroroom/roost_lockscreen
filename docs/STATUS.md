@@ -1,25 +1,10 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc4**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc4), its commit is the head of the branch `release-0.3.0-rc4`, **kit 39** (`243a43c`).
+Newest test version: **0.3.0-rc5**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc5), its commit is the head of the branch `release-0.3.0-rc5`, **kit 40** (`56e4fca`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-**It waits for kit 40** (Paul, 30 December 2026): not before kit 40 is out, and then still only on his "start".
-
-Three things about rows that Hearth sets don't follow the guide yet. Each gets a test or a picture.
-- **A locked row:** A does nothing there and "A Select" leaves the bar; it comes back on the next row that can be changed. A tap with the finger may still say that Hearth sets this.
-- **The locked accent colours** can be selected too, like every row of a list. The one with the focus is at full strength, the others stay at 60 %, and A does nothing. The heading stays
-  "Accent colour · Set in Hearth" with the lock.
-- **"About this setting"** says why the row is locked and where to change it, for example: "Set in Hearth: Match Hearth is on, so the theme comes from Hearth. Turn Match Hearth off on the
-  Hearth page to choose here."
-
-**A sound when the screen goes off** (Paul, 30 December 2026):
-- `Back`, once, when the power button turns the screen off while Roost is on. Also over a running game or video, and also when the lockscreen was already there.
-- "Interface sounds" turns it off, it has no switch of its own. "Sound volume" counts as for every other sound.
-- Silent when the screen goes off by itself. Roost asks Android for the reason through root (a fixed template, like every root command). If the reason isn't clear, it stays silent.
-- Locking comes first: it never waits for the sound or for that question, and a failure of either changes nothing about the lock.
-- Tests: the power button, the screen going off by itself, the reason not known, "Interface sounds" off, Roost off.
-- Then for Paul on the G2: whether the sound is heard in full before the device sleeps, and whether the G2 names the reason.
+Nothing yet. After kit 40 and this round come the full versions, if everything fits.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -27,7 +12,10 @@ Three things about rows that Hearth sets don't follow the guide yet. Each gets a
 
 ## What only Paul can try, on the G2
 - From rc3, no answer yet: "Clear all" in the recent apps (Roost has to come back by itself); the real Home button while locked (does the G2 hand it to `HomeKeyService` at all?); the splash sound.
-- From rc4: hold X with Hearth rc25 and Cauldron rc23 or Skewer rc11: no gap, no jump, no flash. An older Hearth hands over no `card` and no `backgroundBlur`.
+- From rc4: hold X with the newest Hearth, Cauldron and Skewer: no gap, no jump, no flash. An older Hearth hands over no `card` and no `backgroundBlur`. Cauldron and Skewer with kit 40 say up to 600 ms
+  later that their card is there.
+- From rc5: the sound when the power button turns the screen off. Is it heard in full before the G2 sleeps, also over a game? Does it stay silent when the screen goes off by itself? The log (Settings, System)
+  says each time what the G2 named as the reason.
 - If the G2 keeps Home from the service: Home flashes nothing, Roost comes back to the front, and after unlocking the open app returns. LSPosed would be the next way (it is installed).
 
 ## Paul's decisions that stand neither in the guide nor in the code
@@ -54,6 +42,9 @@ Three things about rows that Hearth sets don't follow the guide yet. Each gets a
 - A backup of the settings in the Hearth folder, as in the other apps, without the combination.
 
 ## Learned about building and testing
+- **The sound of the power button** (`OffSound.kt`) asks `dumpsys power` on a thread and in a root session of its own, so Magisk may report Roost twice after a start. An answer later than 1.5 seconds
+  stays silent. `input keyevent KEYCODE_SLEEP` is not the power button, `KEYCODE_POWER` is. The emulator only goes off by itself with `stay_on_while_plugged_in` at 0.
+- The tests run in Claude's own workspace too (SDK 36, Gradle 8.11.1): about two minutes. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
 - There is no Android here to run: only GitHub's emulator (320 × 640, slow, two to four times slower when many jobs run). Full check about 25 minutes, almost all of it the lockout test.
 - The real Home button exists there only through `uinput`. `UiAutomation` turns accessibility services off unless it gets `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`.
 - A force stop takes Roost's service out of Android's accessibility list and stops `BOOT_COMPLETED`: `Guard.settle()` puts everything back. The G2 force-stops an app when its card is closed.
