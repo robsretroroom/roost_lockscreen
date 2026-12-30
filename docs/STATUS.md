@@ -4,6 +4,8 @@ Newest test version: **0.3.0-rc4**, [release](https://github.com/robsretroroom/r
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
+**It waits for kit 40** (Paul, 30 December 2026): not before kit 40 is out, and then still only on his "start".
+
 Three things about rows that Hearth sets don't follow the guide yet. Each gets a test or a picture.
 - **A locked row:** A does nothing there and "A Select" leaves the bar; it comes back on the next row that can be changed. A tap with the finger may still say that Hearth sets this.
 - **The locked accent colours** can be selected too, like every row of a list. The one with the focus is at full strength, the others stay at 60 %, and A does nothing. The heading stays
