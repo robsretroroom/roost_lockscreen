@@ -13,12 +13,15 @@
   - Nobody gets locked out: the hint on the screen always unlocks by touch (without a combination), the watcher frees everything, a restart and the power menu work.
     Test that a service that hangs or crashes lets the buttons through again. A trial still blocks nothing.
   - `DeviceTest.c_homeIsAWayOutWithoutACombination` turns round; the texts in `README.md` and in the app that call Home a way out change too.
-- **Closing Roost in the recent apps ends the lockscreen** (found on the G2 with rc2). Plain Android keeps an app with a foreground service running, so the G2 probably
-  force-stops it, not proven yet. After a force stop `START_STICKY` and `BOOT_COMPLETED` don't come until Roost is opened: it may also be why it was off after a restart once.
+- **Closing Roost in the recent apps ends the lockscreen** (found on the G2 with rc2). Plain Android keeps an app with a foreground service running, but the G2
+  force-stops it, with its own card and with "Clear all" ("Force stop" is greyed out afterwards, seen by Paul). After a force stop `START_STICKY` and `BOOT_COMPLETED` don't come until Roost is opened: it may also be why it was off after a restart once.
   - `MainActivity` out of the recent apps while Roost is on, so there is no card to close. `onTaskRemoved` starts the service again, for a close without a force stop.
-  - Look whether "Clear all" on the G2 reaches Roost without a card too. No helper that always brings it back: "Force stop" in Android's settings stays a way out.
+  - "Clear all" may reach Roost without a card too, so a small helper outside Roost's process (root, a fixed template, only while Roost is on) starts the service
+    again after a force stop. Stopped twice within five minutes, it stays off: "Force stop" in Android's settings, done twice, stays a way out. Turning Roost off ends
+    the helper. When it was stopped while locked, the watcher frees first and the lockscreen waits for the next time the screen goes off.
+  - When the helper gives up, Android's own lockscreen comes back as it was.
   - At the start, log the last reason Android gives for Roost's end (`ApplicationExitInfo`), not only crashes.
-  - `DeviceTest`: open the settings, close their task, turn the screen off, and the lockscreen is up.
+  - `DeviceTest`: `am force-stop` and a closed task, turn the screen off, and the lockscreen is up. Twice, and it stays off with Android's lockscreen back.
 - The splash plays after every finished setup, also after "Run the setup again" (new in the guide, `a5b8284`). Not when the setup is skipped, not without animations.
 - "Match Hearth" takes over Hearth's Background blur too; the slider then says "Set in Hearth". Needs a new column from Hearth's theme provider, name still to be
   settled in the guide chat (proposed: `backgroundBlur`). Without it Roost's own value counts.
