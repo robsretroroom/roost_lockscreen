@@ -34,13 +34,14 @@ fun waitUntil(what: String, ms: Long = 12_000, f: () -> Boolean) { val end = Sys
 
 /** Android, as the tests want it. */
 class PlayWorld : World {
-    var now = 1_800_000_000_000L; var pin = false; var over = true; var listening = false; var left = emptyList<Long>(); val told = ArrayList<Pair<String, String>>()
+    var now = 1_800_000_000_000L; var pin = false; var running = 3_600_000L; var over = true; var listening = false; var left = emptyList<Long>(); val told = ArrayList<Pair<String, String>>()
     override fun now() = now
     override fun secure() = pin
     override fun overlay() = over
     override fun tell(title: String, text: String) { told += title to text }
     override fun listen(on: Boolean) { listening = on }
     override fun exits() = left
+    override fun running() = running
 }
 /** Its number: Android's Java has no word for it, the computer's does. */
 val Process.number: Int get() = Regex("pid=(\\d+)").find(toString())!!.groupValues[1].toInt()

@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         return true
     }
     /** The buttons by their place, while a combination is entered. */
-    private val places = Keys({ p, _ -> app.entering?.invoke(p) }, {})
+    private val places = Keys({ p, _ -> app.entering?.invoke(p) }, { p -> app.letGo?.invoke(p) })
 
     // the sticks and the arrows of controllers that send them as a stick; L2 and R2 as triggers
     private var way: Btn? = null; private var pulled = false

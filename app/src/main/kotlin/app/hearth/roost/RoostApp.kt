@@ -34,7 +34,7 @@ class RoostApp : Application() {
         Crash.watch(this); locker = Locker(this)
         app = App(device, Store(filesDir), filesDir, locker)
         guard.changed = { main.post { locker.guardChanged() } }
-        worker.execute { guard.atStart(); if (guard.state.on) main.post { LockService.start(this) } }
+        worker.execute { guard.atStart(); if (guard.state.on) main.post { LockService.start(this); locker.warm() } }
         app.link.ask(this)
     }
     companion object { @Volatile var given: Shell? = null }
@@ -47,6 +47,7 @@ class AndroidWorld(private val app: RoostApp) : World {
     override fun overlay() = app.device.hasOverlay()
     override fun tell(title: String, text: String) = Notes.tell(app, title, text)
     override fun listen(on: Boolean) { app.main.post { if (on) LockService.start(app) else app.stopService(Intent(app, LockService::class.java)) } }
+    override fun running() = android.os.SystemClock.elapsedRealtime()
     override fun exits(): List<Long> = runCatching { app.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 12).filter { it.reason == ApplicationExitInfo.REASON_CRASH || it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE || it.reason == ApplicationExitInfo.REASON_ANR }.map { it.timestamp } }.getOrDefault(emptyList())
 }
 

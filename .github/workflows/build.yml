@@ -173,7 +173,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           disable-animations: false
-          script: tools/on-android.sh ${{ steps.which.outputs.args }}
+          script: tools/on-android.sh ${{ steps.which.outputs.args }} && tools/restart-test.sh
       - name: Every test class has run
         if: always() && steps.which.outputs.run == 'yes' && steps.which.outputs.only != 'yes'
         run: python3 tools/tests-ran.py app/src/androidTest/kotlin app/build/outputs/androidTest-results/connected

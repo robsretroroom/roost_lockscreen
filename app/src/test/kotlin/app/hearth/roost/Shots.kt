@@ -68,6 +68,8 @@ class PlayKeeper(dir: File, private val device: PlayDevice) : Keeper {
     override fun tryNow(unlocked: () -> Unit) { tried++; if (opens) unlocked() }
     override fun log() = "2026-12-29 21:47:00  Turned on"
 }
+/** One short press while a combination is entered. */
+fun App.tap(p: Place) { entering?.invoke(p); letGo?.invoke(p) }
 /** The sounds, written down instead of played. */
 class PlaySounds : Sounds() { val heard = ArrayList<FireSound>(); var splashed = 0; override fun out(x: FireSound) { heard += x }; override fun splash() { splashed++ }; override fun stopSplash() {} }
 

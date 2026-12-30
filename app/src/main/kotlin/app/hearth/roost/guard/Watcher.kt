@@ -7,6 +7,8 @@ import java.util.concurrent.Executor
  * The small watcher outside Roost's own process. It is a shell of its own, started as root. It alone blocks Home, the recent apps and the
  * pulled-down notifications, and it frees them again as soon as Roost says so, is gone, or hasn't given a sign of life for five rounds.
  *
+ * A Roost that hangs is also ended: its picture over the screen goes with it. The process is only ended while it still is the one it began with.
+ *
  * It counts its own rounds and never looks at a clock: while the device sleeps it sleeps too, so that time can't count as hanging. After a
  * restart there is nothing to free, because Android keeps these three only while it runs.
  *
@@ -25,13 +27,13 @@ object Watcher {
         "free() { trap \"\" TERM HUP INT; n=0; until $FREE; do n=\$((n+1)); [ \$n -ge 30 ] && break; sleep 1; done; echo \"\$S \$1\" > \$D/freed; exit 0; }; " +
         "trap \"free ended\" TERM HUP INT; " +
         "$BLOCK || free refused; " +
-        "last=; miss=0; i=0; " +
+        "C=\$(tr -d \"\\000\" < /proc/\$P/cmdline); last=; miss=0; i=0; " +
         "while :; do i=\$((i+1)); echo \"\$S \$i\" > \$D/pulse; " +
         "[ -d /proc/\$P ] || free gone; [ -f \$D/pulse ] || free gone; " +
         "b=; read -r b < \$D/beat; " +
         "[ \"\$b\" = \"\$S done\" ] && free done; " +
         "if [ \"\$b\" = \"\$last\" ]; then miss=\$((miss+1)); else miss=0; last=\$b; fi; " +
-        "[ \$miss -ge $ROUNDS ] && free hanging; " +
+        "[ \$miss -ge $ROUNDS ] && { [ -n \"\$C\" ] && [ \"\$(tr -d \"\\000\" < /proc/\$P/cmdline)\" = \"\$C\" ] && kill -9 \$P; free hanging; }; " +
         "sleep 1; done"
 
     /** Starts it on its own, so that it doesn't end with the one who started it. */
@@ -67,6 +69,8 @@ class Blocker(private val dir: File, private val root: Root, private val log: Lo
     /** Roost's sign of life. It is asked for on the main thread, so a Roost that hangs gives none. */
     fun beat() { if (blocked) beats.execute { if (blocked) { n++; sign("$n") } } }
 
+    /** The watcher had to end the last Roost, because it hung. True once. */
+    fun wasEnded(): Boolean = session == 0 && read(freed).endsWith("hanging").also { if (it) runCatching { freed.writeText("") } }
     /**
      * Once a second: is the watcher still there? Null: all is well. Otherwise nothing is blocked any more, and this says why: the watcher let
      * go, or it was ended from outside and Roost freed everything itself.

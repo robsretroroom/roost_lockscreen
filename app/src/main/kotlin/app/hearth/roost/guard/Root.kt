@@ -55,6 +55,10 @@ class Root(private val shell: Shell) {
     /** Which app is open: the package of the window Android calls focused, also right after the screen went off. Null when it can't be told. */
     fun openApp(): String? = shell.run(OPEN_APP, 4)?.takeIf { it.code == 0 }?.text?.let(::focused)
 
+    /** Where the buttons go. [Focus.LOCK] and [Focus.NOWHERE] are wrong once the lockscreen is gone. */
+    fun focus(): Focus? = shell.run(OPEN_APP, 4)?.takeIf { it.code == 0 }?.text?.let(::where)
+    enum class Focus { LOCK, NOWHERE, APP }
+
     /** Brings Roost's lockscreen to the front where Android didn't let the app itself do it. */
     fun toFront(app: String): Boolean = APP.matches(app) && shell.run("am start --user current -n $app/app.hearth.roost.LockActivity", 5)?.let { it.code == 0 && !it.text.contains("Error") } == true
 
@@ -72,6 +76,7 @@ class Root(private val shell: Shell) {
         private val APP = Regex("app\\.hearth\\.roost(\\.debug)?")
         private val DIR = Regex("/[A-Za-z0-9._/-]{1,180}")
         private val PKG = Regex("u\\d+ ([A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+)/")
+        fun where(dump: String): Focus { val l = dump.lines().filter { "mCurrentFocus=" in it }; return if (l.any { "LockActivity" in it }) Focus.LOCK else if (l.none { "Window{" in it }) Focus.NOWHERE else Focus.APP }
         /** The app in "mFocusedApp=ActivityRecord{… u0 org.example/.Main t12}". With several screens the last one with an app counts. */
         fun focused(dump: String): String? { val l = dump.lines(); return (l.filter { "mFocusedApp=" in it }.ifEmpty { l.filter { "mCurrentFocus=" in it } }).mapNotNull { PKG.find(it)?.groupValues?.get(1) }.lastOrNull() }
     }

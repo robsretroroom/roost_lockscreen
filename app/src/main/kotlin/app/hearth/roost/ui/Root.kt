@@ -91,7 +91,7 @@ private fun Over(app: App, t: Layer) {
     if (app.showsHints) Bar(app, t)
 }
 @Composable
-private fun Bar(app: App, t: Layer) = Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) { Spacer(Modifier.weight(1f)); HintBar(t, hintsOf(t)) }
+private fun Bar(app: App, t: Layer) = Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) { Spacer(Modifier.weight(1f)); if (t is CombinationWindow) t.Bar(hintsOf(t)) else HintBar(t, hintsOf(t)) }
 
 /** The splash after the setup: the rooster sleeps, the warm light rises, and it wakes and crows. The clock runs from 0 to 100. */
 @Composable

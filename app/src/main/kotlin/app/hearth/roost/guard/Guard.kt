@@ -42,6 +42,8 @@ interface World {
     fun listen(on: Boolean)
     /** When Roost crashed or stopped answering, as Android remembers it. */
     fun exits(): List<Long>
+    /** How long the device has been running, sleep included. */
+    fun running(): Long
 }
 
 /**
@@ -90,6 +92,7 @@ class Guard(private val file: File, val root: Root, val blocker: Blocker, privat
 
     /** Whenever Roost's process begins: after two crashes within five minutes it turns itself off. What was owed is made good. */
     @Synchronized fun atStart() {
+        if (blocker.wasEnded()) { log.add("Roost hung and was ended by the watcher"); crashed() }
         if (state.on) { val all = near(state.crashes + world.exits()); keep(state.copy(crashes = all)); if (all.size >= 2) { turnOff(Off.CRASHED); return }; if (world.secure()) { turnOff(Off.PIN); return } }
         else if (state.owed && !world.secure()) { if (restore()) world.tell("Android’s lockscreen is back", "Roost has root access again and put it back as it was.") }
     }
@@ -100,12 +103,18 @@ class Guard(private val file: File, val root: Root, val blocker: Blocker, privat
         if (world.secure()) { turnOff(Off.PIN); return false }
         if (!world.overlay()) { turnOff(Off.OVERLAY); return false }
         // once more after a miss: right after the device wakes Magisk can be slow
-        if (!root.check() && !root.check()) { turnOff(Off.ROOT); return false }
+        if (!root.check() && !root.check()) {
+            // Magisk itself may still be starting: this once there is no lockscreen, and Roost stays on
+            if (world.running() < STARTING) { log.add("No root yet, the device has only just started: no lockscreen this time"); return false }
+            turnOff(Off.ROOT); return false
+        }
         return true
     }
 
     companion object {
         const val SPAN = 5 * 60_000L
+        /** After a restart root can take a while. Only when this has gone by is it gone. */
+        const val STARTING = 3 * 60_000L
         /** Android and Roost both note a crash: closer together than this it is the same one. */
         const val SAME = 4000L
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

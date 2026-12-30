@@ -38,7 +38,7 @@ class LockService : Service() {
 
 /** After a restart of the device, or a new version: listen again. The lockscreen itself waits for the next time the screen goes off, so a restart always gets past it. */
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { val app = c.applicationContext as RoostApp; app.log.add(if (i.action == Intent.ACTION_BOOT_COMPLETED) "The device started" else "A new version of Roost"); if (app.guard.state.on) LockService.start(c) }
+    override fun onReceive(c: Context, i: Intent) { val app = c.applicationContext as RoostApp; app.log.add((if (i.action == Intent.ACTION_BOOT_COMPLETED) "The device started" else "A new version of Roost") + ". " + app.locker.controllers()); if (app.guard.state.on) LockService.start(c) }
 }
 
 /** Roost's notifications: the quiet one Android asks for while it listens, and the word when it turned itself off. */

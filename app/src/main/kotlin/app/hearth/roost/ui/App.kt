@@ -73,6 +73,8 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     var learning by mutableStateOf<((Boolean) -> Unit)?>(null)
     /** While a combination is entered every button goes here by its place; null stands for Start, which finishes. */
     var entering by mutableStateOf<((Place?) -> Unit)?>(null)
+    /** And here when it is let go. */
+    var letGo: ((Place) -> Unit)? = null
     var systemDark by mutableStateOf(true)
     var stillAndroid by mutableStateOf(false)
     val animate get() = s.animations && !stillAndroid
