@@ -85,10 +85,10 @@ class DeviceTest {
     @Test fun c_homeDoesNothingWithoutACombination() { openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; power(true); awake(); nothingShinesThrough(); sh("input keyevent KEYCODE_APP_SWITCH"); Thread.sleep(800); until("nor do the recent apps") { lockFront() }; awake(); hold(); until("unlocked") { app.locker.session == null && !lockFront() }; until("free", 4000) { !blocked() }; assertFalse(curtain()) }
 
     /** The sheet takes the touches: a finger on the hint unlocks, also when no button works. */
-    @Test fun j_aFingerUnlocks() { openOther(); assertNull(turn(true)); power(false); until("up") { lockFront() }; power(true); awake(); until("the sheet is there") { curtain() }
+    @Test fun j_aFingerUnlocks() { openOther(); assertNull(turn(true)); repeat(6) { round -> if (round > 0) until("free again") { !blocked() }; power(false); until("up") { lockFront() }; power(true); awake(); until("the sheet is there") { curtain() }
         val m = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") ctx.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(0).getRealMetrics(it) }; val u = unit(m.widthPixels.toFloat(), m.heightPixels.toFloat(), m.density)
         // the hint stands at the right end of the bar; its key is somewhere there, whatever the word's width
-        val y = (m.heightPixels - 28 * u).toInt(); var x = (m.widthPixels - 40 * u).toInt(); sh("input swipe $x $y $x $y 1500"); until("a finger unlocked it") { app.locker.session == null && front() == "com.android.settings" } }
+        val y = (m.heightPixels - 28 * u).toInt(); var x = (m.widthPixels - 40 * u).toInt(); sh("input swipe $x $y $x $y 1500"); until("a finger unlocked it, round $round") { app.locker.session == null && front() == "com.android.settings" } } }
 
     /** Roost's own service goes on and off, and somebody else's stays. */
     @Test fun k_otherServicesStay() { val r = ctx.contentResolver; val key = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES; fun now() = android.provider.Settings.Secure.getString(r, key).orEmpty()
