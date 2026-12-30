@@ -9,7 +9,9 @@ import android.os.Build
 import android.os.Bundle
 
 /** The game played last, as Hearth tells it. [cover] and [art] can be missing. [start] asks Hearth to start it; Roost never starts an emulator itself. */
-class Game(val id: String, val title: String, val system: String, val lastPlayed: Long, val cover: Bitmap?, val art: Bitmap?, val packages: List<String>, val start: PendingIntent?)
+class Game(val id: String, val title: String, val system: String, val lastPlayed: Long, val cover: Bitmap?, val art: Bitmap?, val packages: List<String>, val start: PendingIntent?,
+    /** The app that runs it shows the same card on its own screen, and says when: until then Roost's stays over everything. */
+    val card: Boolean = false)
 
 /** Why X and "Hold to play" are hidden. */
 enum class NoPlay { SWITCHED_OFF, NO_GAME, NO_WAY, UNKNOWN_APP, GAME_OPEN }
@@ -25,7 +27,7 @@ object LastGame {
         if (b == null || b.isEmpty || b.getInt("format", 0) < 1) return null
         val title = b.getString("title").orEmpty(); if (title.isBlank()) return null
         fun pic(k: String) = b.getString(k)?.takeIf { it.isNotEmpty() }?.let { a -> runCatching { picture(a) }.getOrNull() }
-        return Game(b.getString("id").orEmpty(), title, b.getString("system").orEmpty(), b.getLong("lastPlayed", 0), pic("cover"), pic("art"), b.getStringArrayList("packages").orEmpty().filterNotNull(), intent(b))
+        return Game(b.getString("id").orEmpty(), title, b.getString("system").orEmpty(), b.getLong("lastPlayed", 0), pic("cover"), pic("art"), b.getStringArrayList("packages").orEmpty().filterNotNull(), intent(b), b.getBoolean("card", false))
     }
     private fun intent(b: Bundle): PendingIntent? = runCatching { if (Build.VERSION.SDK_INT >= 33) b.getParcelable("play", PendingIntent::class.java) else @Suppress("DEPRECATION") b.getParcelable("play") }.getOrNull()
     /** Opened as a stream, and never larger than it has to be. */

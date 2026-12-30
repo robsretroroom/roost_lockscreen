@@ -26,6 +26,8 @@ interface LockWorld {
     /** Asks Hearth to start the game. False: it couldn't even be asked. */
     fun play(game: Game): Boolean
     fun removeCombination()
+    /** The game that was asked for didn't open: the lockscreen is there as before. */
+    fun notOpened() {}
     /** Wrong tries and what is left of the ten minutes, kept so that a new start doesn't forget them. */
     fun keep(wrong: Int, left: Long)
     fun select(); fun launch(); fun message()
@@ -106,7 +108,7 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
             if (holding && share >= 1f) { let(); full() }
         }
         val now = world.uptime()
-        if (phase == Phase.STARTING && sentAt >= 0 && now - sentAt > OPENS_MS) { sentAt = -1; rest(); since = now; note = "The game didn’t open"; world.message() }
+        if (phase == Phase.STARTING && sentAt >= 0 && now - sentAt > OPENS_MS) notOpened()
         // a button whose release never came must not keep the lockscreen there
         if (doneAt >= 0 && now - doneAt > RELEASE_MS && down.isNotEmpty()) { down.clear(); after() }
     }
@@ -129,7 +131,14 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
     /** The game is on its way to the front: the picture stays as it is until it shows. */
     var started by mutableStateOf(false); private set
     /** Something covers the lockscreen while the game starts: that is the game, or Hearth on the way to it. */
-    fun covered(): Boolean { if (phase != Phase.STARTING || sentAt < 0) return false; started = true; phase = Phase.DONE; sentAt = -1; world.unlocked(); return true }
+    fun covered(): Boolean { if (phase != Phase.STARTING || sentAt < 0) return false; started = true; phase = Phase.DONE; sentAt = -1; return true }
+    /** The card has reached the middle of the screen: only from then on may the picture go. */
+    var arrived = false; private set
+    fun arrives() { if (phase == Phase.STARTING || started) arrived = true }
+    /** The game is there: whatever was blocked is free. */
+    fun opened() { world.unlocked() }
+    /** Nothing came, or what came is gone again: back to the lockscreen, which says so. */
+    fun notOpened() { sentAt = -1; started = false; arrived = false; rest(); since = world.uptime(); note = "The game didn’t open"; world.message(); world.notOpened() }
 
     /** One second of the ten minutes, only while the screen is on and shows the lockscreen. */
     fun second(ms: Long = 1000) {

@@ -2,7 +2,10 @@ package app.hearth.roost
 
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
@@ -12,6 +15,8 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.View
 import android.view.WindowManager
+import androidx.core.content.ContextCompat
+import app.hearth.roost.firelight.FireGameCardSpec
 import app.hearth.roost.firelight.fireGlow
 import app.hearth.roost.guard.*
 import app.hearth.roost.ui.LockScreen
@@ -27,6 +32,10 @@ class Locker(private val app: RoostApp) : Keeper {
         val open get() = from?.app
         /** Something else came to the front meanwhile. */
         var passed = false
+        /** A game was started and its app is on the way: the picture stays over everything until that app shows the same card. */
+        var waiting = false
+        /** When Hearth was asked, and whether the app has said that its card is there. */
+        var askedAt = 0L; var shown = false
         lateinit var model: LockModel
         /** Home and the recent apps do nothing, with or without a combination. A trial never blocks anything, and Home leaves it. */
         val firm = !trial
@@ -49,7 +58,7 @@ class Locker(private val app: RoostApp) : Keeper {
         awake.acquire(15_000)
         val s = session
         // still locked from before: begin again, with the same game behind it
-        if (s != null && !s.trial && !s.over) { begin(false, s.from, {}); s.activity?.shows(); return }
+        if (s != null && !s.trial && !s.over && !s.waiting) { begin(false, s.from, {}); s.activity?.shows(); return }
         s?.let { end(it) }
         app.worker.execute {
             if (!app.guard.beforeLock()) return@execute
@@ -67,7 +76,7 @@ class Locker(private val app: RoostApp) : Keeper {
     }
 
     private fun begin(trial: Boolean, from: Open?, unlocked: () -> Unit) {
-        val old = session; val s = Session(trial, from, unlocked); old?.let { s.passed = it.passed; s.activity = it.activity; s.drawn = it.drawn; it.over = true }
+        silent(); val old = session; val s = Session(trial, from, unlocked); old?.let { s.passed = it.passed; s.activity = it.activity; s.drawn = it.drawn; it.over = true }
         val st = app.app.s; val g = game.takeIf { st.lastGame }
         s.model = LockModel(world(s), app.combination, g, g?.let(::glow), LastGame.why(g, s.open, st.lastGame) == null, st.wrong, st.forgottenLeft); session = s
         if (s.firm) app.worker.execute { if (!s.over) { app.guard.blocker.block(); app.main.post { if (session === s && !s.over) { HomeKeyService.hold(true); beat(s); hang(s) } else if (session?.firm != true) free() } } }
@@ -106,16 +115,16 @@ class Locker(private val app: RoostApp) : Keeper {
 
     // ---- the lockscreen's window ----
 
-    fun came(a: LockActivity): Session? { val s = session?.takeIf { !it.over } ?: return null; s.activity = a; last = WeakReference(a); return s }
+    fun came(a: LockActivity): Session? { val s = session?.takeIf { !it.over } ?: return null; if (staying === a) staying = null; s.activity = a; last = WeakReference(a); return s }
     fun gone(a: LockActivity) { session?.takeIf { it.activity === a }?.let { it.activity = null } }
     /** The window is hidden for good: while a game starts, that is the game. */
-    fun hidden(a: LockActivity) { if (staying === a) { gone(); return }; val s = session?.takeIf { it.activity === a && !it.over } ?: return; if (s.model.covered()) end(s) }
+    fun hidden(a: LockActivity) { if (staying === a) { gone(); return }; val s = session?.takeIf { it.activity === a && !it.over && !it.waiting } ?: return; if (s.model.covered()) opening(s) }
     /** The lockscreen's window while the game that was started isn't drawn yet: the same picture stays until it is. */
     private var staying: LockActivity? = null
     private fun gone() { val a = staying ?: return; staying = null; a.leave(); readGame(); buttons(1) }
     /** Something else is in front. */
     fun covered(a: LockActivity) {
-        val s = session?.takeIf { it.activity === a && !it.over } ?: return
+        val s = session?.takeIf { it.activity === a && !it.over && !it.waiting } ?: return
         // falling asleep does this too, and Android can say so late, when the screen is on again: only what is still so in a moment counts
         app.main.postDelayed({ if (session === s && !s.over && s.activity === a && !a.front && s.drawn && power.isInteractive) passed(s) }, SETTLE_MS)
     }
@@ -129,13 +138,46 @@ class Locker(private val app: RoostApp) : Keeper {
             val o = app.guard.root.openApp(); app.main.post { if (session === s && !s.over && !a.hasWindowFocus()) { if (o != null && o != app.packageName) passed(s); unfocused(a) } } } }, SETTLE_MS * 2)
     }
     private fun passed(s: Session) {
-        if (s.model.covered()) { end(s, stays = true); return }
+        if (s.waiting) return
+        if (s.model.covered()) { opening(s); return }
         if (!s.firm) { app.log.add("Left with Home"); end(s); return }
         s.passed = true; app.log.add("Back to the front"); runCatching { app.startActivity(intent()) }
         app.main.postDelayed({ if (session === s && !s.over && s.activity?.front != true && power.isInteractive) app.worker.execute { if (!s.over) app.guard.root.toFront(app.packageName) } }, 400)
     }
+
+    // ---- from here to the game ----
+
+    /**
+     * Something came in front after Hearth was asked: Hearth's small screen, or the game itself. Roost's picture stays until the card has arrived in the middle, and with an app
+     * that shows the same card until that one says so, five seconds at most. All that time it is an ordinary lock: the watcher runs and gets its sign of life.
+     */
+    private fun opening(s: Session) {
+        s.waiting = true
+        // on trial, or without a watcher, there is no picture over everything that could wait
+        if (!s.firm || !curtain.up) { opened(s); return }
+        app.log.add(if (s.model.game?.card == true) "Waits for the card of the game’s app" else "The game’s app is in front"); look(s)
+    }
+    private fun look(s: Session) {
+        if (session !== s || s.over || !s.waiting) return
+        val t = SystemClock.uptimeMillis() - s.askedAt; val late = t >= FireGameCardSpec.WAIT_MS
+        if (late || (s.model.arrived || t >= ARRIVES_MS) && (s.shown || s.model.game?.card != true)) {
+            if (late && s.activity?.front == true) { s.waiting = false; s.model.notOpened() } else { if (late) app.log.add("The game’s app didn’t say anything"); opened(s) }
+        } else app.main.postDelayed({ look(s) }, LOOK_MS)
+    }
+    private fun opened(s: Session) { s.waiting = false; s.model.opened(); end(s, stays = true) }
+    /** The lockscreen is in front again though a game should be: nothing came after all. It has to stay so for a moment, because one app may go before the next is there. */
+    fun returned(a: LockActivity) { val s = session?.takeIf { it.activity === a && it.waiting } ?: return; app.main.postDelayed({ if (session === s && !s.over && s.waiting && a.front && power.isInteractive) { s.waiting = false; app.log.add("The game’s app is gone again"); s.model.notOpened() } }, RETURNS_MS) }
+
+    /** Listened for only while a game starts. Anyone could send it, so all it ever does is let the picture go a little earlier. */
+    private var ear: BroadcastReceiver? = null
+    private fun listen(s: Session) {
+        silent(); val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (i.action == FireGameCardSpec.SHOWS && session === s && !s.over) s.shown = true } }
+        runCatching { ContextCompat.registerReceiver(app, r, IntentFilter(FireGameCardSpec.SHOWS), ContextCompat.RECEIVER_EXPORTED) }.onSuccess { ear = r }
+    }
+    private fun silent() { val r = ear ?: return; ear = null; runCatching { app.unregisterReceiver(r) } }
+
     private fun end(s: Session, stays: Boolean = false) {
-        s.over = true; if (session === s) session = null; HomeKeyService.hold(false); if (s.firm) free(); curtain.lower(); uncover()
+        silent(); s.waiting = false; s.over = true; if (session === s) session = null; HomeKeyService.hold(false); if (s.firm) free(); curtain.lower(); uncover()
         val a = s.activity; s.activity = null
         if (stays && a != null && !s.trial) { staying = a; app.main.postDelayed({ if (staying === a) gone() }, STAYS_MS); return }
         a?.leave(); if (!s.trial) { readGame(); buttons(1) }
@@ -180,8 +222,10 @@ class Locker(private val app: RoostApp) : Keeper {
         override fun leave() { if (s.passed && !s.trial) front(s.from); end(s); if (!s.trial) backTo(s.from) }
         override fun play(game: Game): Boolean = runCatching {
             val o = ActivityOptions.makeBasic(); if (Build.VERSION.SDK_INT >= 34) o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            s.shown = false; s.askedAt = SystemClock.uptimeMillis(); if (game.card) listen(s)
             game.start!!.send(s.activity ?: app, 0, null, null, null, null, o.toBundle()); app.log.add("Asked Hearth to start the game"); true
-        }.getOrElse { app.log.add("Hearth couldn’t be asked: ${it.javaClass.simpleName}"); false }
+        }.getOrElse { silent(); app.log.add("Hearth couldn’t be asked: ${it.javaClass.simpleName}"); false }
+        override fun notOpened() { silent(); app.log.add("The game didn’t open") }
         override fun removeCombination() { app.log.add("Forgotten: the combination is removed"); app.app.work({ app.combination.remove() }) { app.app.combinationChanged() }; Notes.tell(app, "Your button combination is removed", "Ten minutes went by after five wrong tries. You can set a new one in Roost.") }
         override fun keep(wrong: Int, left: Long) = app.app.change { it.copy(wrong = wrong, forgottenLeft = left) }
         override fun select() = app.app.sounds.select(); override fun launch() = app.app.sounds.launch(); override fun message() = app.app.sounds.message()
@@ -213,5 +257,7 @@ class Locker(private val app: RoostApp) : Keeper {
     override fun root(ask: Boolean, then: (Boolean) -> Unit) = app.worker.execute { val r = app.guard.root.check(ask); if (r) app.guard.atStart(); app.main.post { then(r) } }
     override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, Open(app.packageName, null), unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }
     override fun log() = app.log.text() + "\nNow: " + controllers() + (if (state.on) ". Roost is on" else ". Roost is off")
-    companion object { const val DRAWN_MS = 5000L; const val SETTLE_MS = 250L; const val SHEET_MS = 1500L; const val WAKING_MS = 3000L; const val STAYS_MS = 4000L }
+    companion object { const val DRAWN_MS = 5000L; const val SETTLE_MS = 250L; const val SHEET_MS = 1500L; const val WAKING_MS = 3000L; const val STAYS_MS = 4000L
+        /** Between two looks while a game opens; the longest the card may take to the middle on a busy device; and how long the lockscreen has to be back. */
+        const val LOOK_MS = 50L; const val ARRIVES_MS = 1500L; const val RETURNS_MS = 1000L }
 }

@@ -85,7 +85,8 @@ class SetupScreen(app: App) : Layer(app, "") {
 
     @Composable override fun Draw() { val pal = app.pal; val l = Step.entries; val i = step.ordinal
         LaunchedEffect(app.grants) { look() }
-        Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) {
+        // the last line stands clear of Android's own bar and above an open keyboard, wherever they show
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)).then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) {
             Strip()
             FireSetupFrame(FireApp.Roost, pal, l.map { it.word }, i, title(), Modifier.weight(1f), text(), compact = app.narrow, animate = app.animate, hints = hintsOf(this@SetupScreen), bar = app.showsHints, content = {
                 if (step != Step.READY || app.grants.ready) Column(Modifier.weight(1f, false).wider().fireListFade(scroll).verticalScroll(scroll).padding(vertical = 8.dp, horizontal = FireSpec.EDGE), Arrangement.spacedBy(12.dp)) { when (step) {

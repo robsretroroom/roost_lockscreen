@@ -46,7 +46,7 @@ class LockActivity : ComponentActivity() {
     fun shows() { val s = app.locker.came(this); if (s == null) finish() else if (s !== session) { keys.clear(); session = s } }
     override fun onStart() { super.onStart(); if (app.locker.session == null) leave() else shows() }
     /** From here on presses count. One that began before is ignored: the button that woke the device, or one that was held all along. */
-    override fun onResume() { super.onResume(); front = true; session?.model?.woke() }
+    override fun onResume() { super.onResume(); front = true; session?.model?.woke(); app.locker.returned(this) }
     /** Android says "stopped" up to ten seconds late, "paused" at once. */
     override fun onPause() { super.onPause(); front = false; app.locker.covered(this) }
     override fun onStop() { super.onStop(); app.locker.hidden(this) }

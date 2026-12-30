@@ -43,7 +43,7 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
     val warm = { if (m.which == Btn.A && m.phase != Phase.COMBINATION) e else 0f }; val art = { if (m.which == Btn.X && m.phase != Phase.COMBINATION) e else 0f }
     val glide = remember(m) { Animatable(still ?: 0f) }
     val starting = m.phase == Phase.STARTING || m.started || still != null
-    LaunchedEffect(starting) { if (still != null) return@LaunchedEffect; val to = if (starting) 1f else 0f; if (a) glide.animateTo(to, tween(FireGameCardSpec.GLIDE_MS, easing = FastOutSlowInEasing)) else glide.snapTo(to) }
+    LaunchedEffect(starting) { if (still != null) return@LaunchedEffect; val to = if (starting) 1f else 0f; if (a) glide.animateTo(to, tween(FireGameCardSpec.GLIDE_MS, easing = FastOutSlowInEasing)) else glide.snapTo(to); if (starting && mirror) m.arrives() }
     val go = glide.value; val rest = (1f - go * 1.6f).coerceIn(0f, 1f)
     val now = LocalNow.current ?: produceState(app.device.now()) { while (true) { value = app.device.now(); delay(1000 - value % 1000 + 20) } }.value
     val battery = LocalClock.current?.second ?: produceState(app.device.battery()) { while (true) { delay(20_000); value = app.device.battery() } }.value

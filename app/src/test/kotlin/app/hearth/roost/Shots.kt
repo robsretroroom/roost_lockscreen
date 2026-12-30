@@ -87,6 +87,7 @@ class PlayLock(val combination: Combination? = null) : LockWorld {
     override fun unlocked() { free++ }
     override fun leave() { left++ }
     override fun play(game: Game): Boolean { played++; return canAsk }
+    var notOpened = 0; override fun notOpened() { notOpened++ }
     override fun removeCombination() { removed++; combination?.remove() }
     override fun keep(wrong: Int, left: Long) { kept = wrong to left }
     override fun select() { heard += "select" }; override fun launch() { heard += "launch" }; override fun message() { heard += "notify" }

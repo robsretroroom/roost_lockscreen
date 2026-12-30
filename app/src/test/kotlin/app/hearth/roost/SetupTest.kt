@@ -2,6 +2,8 @@ package app.hearth.roost
 
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.*
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onRoot
 import org.junit.Assert.*
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -31,4 +33,22 @@ class SetupTest : Shots() {
     @Test @Config(qualifiers = SQUARE) fun theWaysOnASquareScreen() = ways()
     @Test @Config(qualifiers = SMALL) fun theWaysOnASmallScreen() = ways()
     @Test @Config(qualifiers = PHONE) fun theWaysOnAPhone() = ways()
+
+    // ---- a phone held upright, however narrow ----
+    private val low = setOf("next", "back", "done", "skip")
+    /** Every step, every word, with and without a controller, beside Android's bar and an open keyboard. */
+    private fun narrowly() { keeper.root = false; device.over = false; device.notes = false; device.hearth = true; make { it.copy(setupDone = false, tourDone = false, confirmLetter = "A", controller = 2) }; app.link.take(hearth); app.start(); lateinit var view: android.view.View; show { view = androidx.compose.ui.platform.LocalView.current; Root(app) }
+        val screen = rule.onRoot().fetchSemanticsNode().boundsInRoot; val bad = ArrayList<String>()
+        fun insets(bar: Int, keys: Int) { rule.runOnUiThread { val t = androidx.core.view.WindowInsetsCompat.Type.navigationBars(); val k = androidx.core.view.WindowInsetsCompat.Type.ime(); androidx.core.view.ViewCompat.dispatchApplyWindowInsets(view, androidx.core.view.WindowInsetsCompat.Builder().setInsets(t, androidx.core.graphics.Insets.of(0, 0, 0, bar)).setInsets(k, androidx.core.graphics.Insets.of(0, 0, 0, keys)).setVisible(t, bar > 0).setVisible(k, keys > 0).build()) }; settle(400) }
+        fun look(at: String, under: Int = 0) { val p = setup.focus.places; val line = p.filterKeys { it in low }; if (line.isEmpty()) bad += "$at: no buttons"
+            line.forEach { (id, r) -> if (r.left < screen.left || r.right > screen.right || r.bottom > screen.bottom - under + 1) bad += "$at: $id at $r, screen $screen, $under covered"; if (r.height < 40 * u) bad += "$at: $id is ${r.height / u} high" }
+            if (line.values.map { it.top }.distinct().size > 1) bad += "$at: the buttons don't stand in one line"
+            rule.onAllNodes(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }.forEach { t -> val r = ArrayList<androidx.compose.ui.text.TextLayoutResult>(); t.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(r); r.firstOrNull()?.let { if ((0 until it.lineCount).any(it::isLineEllipsized) || it.size.height < it.multiParagraph.height - 1.5f || (0 until it.lineCount).any { l -> it.getLineRight(l) - it.getLineLeft(l) > it.size.width + 1.5f }) bad += "$at: “${it.layoutInput.text}” is cut" } } }
+        for (step in SetupScreen.Step.entries) { assertEquals(step, setup.step); on { it.change { s -> s.copy(controller = 2) } }; settle(300); look("$step"); val id = if (setup.exists("next")) "next" else "skip"; on { setup.focus.at = id }; settle(200); val before = setup.focus.places[id]!!
+            on { it.change { s -> s.copy(controller = 1) } }; settle(400); look("$step, with a controller"); assertEquals("$step: the focus stays", id, at); assertEquals("$step: and so does the button", before, setup.focus.places[id]!!)
+            val bar = (48 * u).toInt(); val keys = (260 * u).toInt(); insets(bar, 0); look("$step, over Android's bar", bar); insets(bar, keys); look("$step, over the keyboard", keys); assertEquals(id, at); insets(0, 0); assertEquals("$step: back again", before, setup.focus.places[id]!!)
+            if (step != SetupScreen.Step.READY) on { setup.press("next") } }
+        assertTrue(bad.distinct().joinToString("\n"), bad.isEmpty()) }
+    @Test @Config(qualifiers = "w360dp-h780dp-port-xhdpi") fun aPhone360Wide() = narrowly()
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xhdpi") fun aPhone411Wide() = narrowly()
 }

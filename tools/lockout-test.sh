@@ -52,6 +52,40 @@ echo "free after $n"
 M
   adb push /tmp/m.sh /data/local/tmp/m.sh > /dev/null; local o n; o=$(adb shell "su 0 sh /data/local/tmp/m.sh '$1'" 2>&1 | tr -d '\r'); n=$(echo "$o" | grep -oE 'free after [0-9]+' | grep -oE '[0-9]+'); say "$2: ${n:-?} ms"
   [ -n "$n" ] && [ "$n" -le $LIMIT ] || fail "$2: free only after ${n:-?} ms ($o)"; }
+game() { adb shell settings put global roost_test_game "$1"; adb shell settings put global roost_test_card "$2"; }
+ingame() { on 'other.FakeGame'; }
+# The buttons that unlock; pads "$X" first where X stands for the game
+unlock() { if [ "$MODE" = "with a combination" ]; then pad 1300 "${1:-304}"; sleep 1; pad 80 310 311 311 310; else pad 1300 "${1:-304}"; fi; }
+# begin_: holds X, enters the combination, and comes back as soon as the picture waits. All of it on the device, because the picture only waits five seconds
+begin_() { local k='{"id":1,"command":"register","name":"Roost Test Pad","vid":6353,"pid":4660,"bus":"usb","configuration":[{"type":100,"data":[1]},{"type":101,"data":[304,305,307,308,310,311,172,580]}]}
+{"id":1,"command":"delay","duration":1500}' c=""
+  p_() { k="$k
+{\"id\":1,\"command\":\"inject\",\"events\":[1,$1,1,0,0,0]}
+{\"id\":1,\"command\":\"delay\",\"duration\":$2}
+{\"id\":1,\"command\":\"inject\",\"events\":[1,$1,0,0,0,0]}
+{\"id\":1,\"command\":\"delay\",\"duration\":$3}"; }
+  p_ 307 1300 700; [ "$MODE" = "with a combination" ] && for c in 310 311 311 310; do p_ $c 80 150; done
+  echo "$k" > /tmp/pad.json; adb push /tmp/pad.json /data/local/tmp/pad.json > /dev/null
+  cat > /tmp/s.sh <<'M'
+now() { read -r u x < /proc/uptime; echo $(( ${u%.*} * 1000 + 10#${u#*.} * 10 )); }
+sheet() { dumpsys window windows | grep -q "Window{.*RoostCurtain"; }
+L=/data/data/app.hearth.roost.debug/files/log.txt; P=$(pidof app.hearth.roost.debug)
+uinput /data/local/tmp/pad.json > /dev/null 2>&1 &
+i=0; until tail -n 1 $L | grep -qE "Waits for the card|app is in front|Freed|Unlocked"; do i=$((i+1)); [ $i -gt 400 ] && { echo "never began: $(tail -n 3 $L)"; exit 1; }; sleep 0.03; done
+t=$(now); sheet && echo "it waits"; eval "$1"
+while :; do n=$(( $(now) - t )); [ $n -gt 15000 ] && break
+  if sheet; then [ "$2" = lock_too ] && grep -q "The game didn’t open" $L && { echo "back after $n"; exit 0; }; continue; fi
+  dumpsys window displays | grep -m1 mCurrentFocus= | grep -q LockActivity && continue
+  break; done
+echo "free after $n"
+M
+  adb push /tmp/s.sh /data/local/tmp/s.sh > /dev/null; adb shell "su 0 sh /data/local/tmp/s.sh '${1:-exit 0}' $2" 2>&1 | tr -d '\r'; }
+# start_ <least ms> <most ms> <what happens meanwhile> <name> [lock_too: the lockscreen may be back instead]
+start_() { local o n; o=$(begin_ "$3" "$5"); n=$(echo "$o" | grep -oE '(free|back) after [0-9]+' | grep -oE '[0-9]+'); say "$4: ${n:-?} ms ($(echo "$o" | tr '\n' ' '))"
+  [ "$1" = 0 ] && [ "$2" != $LIMIT ] || echo "$o" | grep -q "it waits" || fail "$4: the picture didn't wait"
+  [ -n "$n" ] && [ "$n" -ge "$1" ] && [ "$n" -le "$2" ] || fail "$4: ${n:-?} ms, wanted $1 to $2"; }
+# No game after all: either everything is free, or the lockscreen is there as before and its buttons open it
+still() { if on LockActivity; then say "ok: $1: the lockscreen is back"; curtain && say "ok: $1: with its picture" || fail "$1: without its picture"; unlock; waitfor "$1: and the buttons open it" 6 not on LockActivity; fi; waitfor "$1: nothing of it is left" 3 not curtain; usable "$1"; }
 # Roost anew, turned on: state files as Roost itself writes them
 fresh() {
   # first the helper of the last round, or it would start Roost again
@@ -89,6 +123,17 @@ for MODE in "without a combination" "with a combination"; do
   waitfor "the helper starts it again" 20 running; waitfor "with its Home service" 25 has "$OWN"; lock 1; [ "$MODE" = "with a combination" ] || { pad 1300 304; waitfor "and it unlocks" 6 settings; }
   adb shell am force-stop $P; sleep 9; running && fail "stopped twice, and it runs again" || say "ok: stopped twice, it stays off"
   [ "$(adb shell locksettings get-disabled | tr -d '\r')" = false ] && say "ok: Android's own lockscreen is back" || fail "Android's own lockscreen isn't back"; adb shell locksettings set-disabled true > /dev/null; usable "after two force stops"
+  say "---- the game's app shows its card: the picture stays until then, and not longer"; game shows 1; fresh; lock
+  adb shell am broadcast -a app.hearth.roost.CARD_SHOWS -p $P > /dev/null; sleep 1; on LockActivity && curtain && say "ok: without a start the broadcast does nothing" || fail "a broadcast from anywhere took the picture away"
+  start_ 1700 3600 ':' "the card is there after two seconds"; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after the start"
+  say "---- an app that doesn't know the card"; game silent 0; fresh; lock; start_ 0 2500 ':' "the picture goes when its card has arrived"; waitfor "the game is in front" 4 ingame; usable "after a start without the card"
+  say "---- the game's app never answers"; game silent 1; fresh; lock; start_ 3500 $LIMIT ':' "it says nothing"; waitfor "the game is in front" 4 ingame; usable "after no answer"
+  say "---- while the picture waits: Roost is killed"; fresh; lock; start_ 0 $LIMIT 'kill -9 $P' "killed while it waits"; usable "killed while it waited"
+  say "---- while the picture waits: Roost hangs"; fresh; lock; start_ 0 $LIMIT 'kill -STOP $P' "hangs while it waits"; usable "hung while it waited"
+  say "---- while the picture waits: root goes"; fresh; lock; start_ 0 $LIMIT 'pkill -f "[n]c -s 127.0.0.1 -p 5577"; pkill -f "[n]c 127.0.0.1 5577"' "root goes while it waits"; usable "without root while it waited"
+  say "---- while the picture waits: the game's app crashes"; game crashes 1; fresh; lock; start_ 0 $LIMIT ':' "the game's app crashes" lock_too; still "the game crashed"
+  say "---- no game follows"; game closes 1; fresh; lock; start_ 0 $LIMIT ':' "nothing opens" lock_too; still "nothing opened"
+  say "---- the screen goes off while the picture waits"; game silent 1; fresh; lock; begin_ > /dev/null; adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; waitfor "locked as after any other lock" 10 on LockActivity; waitfor "blocked" 5 blocked; sleep 5; on LockActivity && curtain && say "ok: and it stays" || fail "the old start took the new lock away"; unlock; waitfor "unlocked, the game is there" 6 ingame; usable "after the screen went off"
   say "---- a restart while it is locked"; fresh; lock; sh_ sync; adb reboot; sleep 5; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 1; done; sleep 15; curtain && fail "the sheet is there after a restart" || say "ok: no sheet"; usable "after the restart"
 done
 sh_ "rm -f $F/guard/stay"; sleep 5; adb shell am force-stop $P; root_off > /dev/null

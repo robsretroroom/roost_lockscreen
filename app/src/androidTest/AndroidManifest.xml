@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only in the tests' own app, see OtherService -->
+<!-- Only in the tests' own app, see OtherService, FakeHearth and FakeGame -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <provider android:name="app.hearth.roost.other.FakeHearth" android:authorities="app.hearth.home.roost" android:exported="true" />
+        <activity android:name="app.hearth.roost.other.SmallScreen" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="" />
+        <activity android:name="app.hearth.roost.other.FakeGame" android:exported="false" android:process=":game" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
         <service android:name="app.hearth.roost.other.OtherService" android:exported="false" android:label="Other" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/other" />
