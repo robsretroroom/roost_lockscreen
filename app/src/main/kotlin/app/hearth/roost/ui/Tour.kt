@@ -52,7 +52,7 @@ class Tour(app: App) : Layer(app, "next") {
             val edge = 12.dp.roundToPx(); val near = 6.dp.roundToPx(); val low = c.maxHeight - (if (app.showsHints) FireSpec.BAR.roundToPx() else 0) - edge
             val a = around; val card = ms.first(); val full = minOf(FireTourSpec.CARD_WIDTH.roundToPx(), c.maxWidth - 2 * edge); val high = if (a == null) 0 else card.maxIntrinsicHeight(full)
             val right = a != null && c.maxWidth - a.right + m >= full + edge; val left = a != null && a.left + m >= full + edge
-            val above = a != null && a.top - high >= near; val below = a != null && a.bottom + high <= low
+            val above = a != null && a.top - high >= near; val below = a != null && a.bottom + high <= low + 8.dp.roundToPx() // up to 8 into the air round the item, which is 12
             val room = if (a == null) 0 else maxOf(a.left, c.maxWidth - a.right).toInt() - edge
             val slim = a != null && !right && !left && !above && !below && room >= (if (exists("skip")) 340.dp else 200.dp).roundToPx() && card.maxIntrinsicHeight(minOf(full, room)) <= low - edge
             val p = card.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (slim) minOf(full, room) else full, maxHeight = low - near)); val w = p.width; val h = p.height
