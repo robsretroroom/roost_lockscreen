@@ -3,13 +3,14 @@ package app.hearth.roost
 import app.hearth.roost.guard.GuardState
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.*
+import androidx.compose.ui.test.onRoot
 import org.junit.Test
 import org.robolectric.annotation.Config
 
 /** Pictures of the setup, the splash, the tour and all settings, in Dark, AMOLED and Light. */
 class ShotsPagesTest : Shots() {
     private val themes = listOf("Dark" to "", "AMOLED" to "_amoled", "Light" to "_light")
-    private fun setup(name: String, theme: String, step: Int, ready: Boolean = true, worked: Boolean = false) { device.hearth = true; keeper.root = ready; device.over = ready; device.notes = ready; make { it.copy(theme = theme, setupDone = false, setupStep = step, confirmLetter = "A") }; app.link.take(hearth.copy(confirm = "")); app.start(); app.askRoot(true); if (worked) (app.screen as SetupScreen).press("try"); show { Root(app) }; settle(4000); shot(name) }
+    private fun setup(name: String, theme: String, step: Int, ready: Boolean = true, worked: Boolean = false, pad: Boolean = false) { device.hearth = true; keeper.root = ready; device.over = ready; device.notes = ready; make { it.copy(theme = theme, setupDone = false, setupStep = step, confirmLetter = "A", controller = if (pad) 1 else 2) }; app.link.take(hearth.copy(confirm = "")); app.start(); app.askRoot(true); if (worked) (app.screen as SetupScreen).press("try"); show { Root(app) }; settle(4000); shot(name) }
     @Test fun setup1() = setup("setup1", "Dark", 0); @Test fun setup1Amoled() = setup("setup1_amoled", "AMOLED", 0); @Test fun setup1Light() = setup("setup1_light", "Light", 0)
     @Test fun setup2Open() { keeper.root = false; setup("setup2_open", "Dark", 1, false) }
     @Test fun setup2() = setup("setup2", "Dark", 1); @Test fun setup2Amoled() = setup("setup2_amoled", "AMOLED", 1); @Test fun setup2Light() = setup("setup2_light", "Light", 1)
@@ -17,7 +18,22 @@ class ShotsPagesTest : Shots() {
     @Test fun setup3() = setup("setup3", "Dark", 2); @Test fun setup3Amoled() = setup("setup3_amoled", "AMOLED", 2); @Test fun setup3Light() = setup("setup3_light", "Light", 2)
     @Test fun setup4Try() = setup("setup4_try", "Dark", 3); @Test fun setup4Missing() = setup("setup4_missing", "Dark", 3, false)
     @Test fun setup4() = setup("setup4", "Dark", 3, worked = true); @Test fun setup4Amoled() = setup("setup4_amoled", "AMOLED", 3, worked = true); @Test fun setup4Light() = setup("setup4_light", "Light", 3, worked = true)
+    // by touch are the ones above; with a controller "Back" shows the key that goes back
+    @Test fun setup1Pad() = setup("setup1_pad", "Dark", 0, pad = true); @Test fun setup2Pad() = setup("setup2_pad", "Dark", 1, pad = true); @Test fun setup3Pad() = setup("setup3_pad", "Dark", 2, pad = true); @Test fun setup4Pad() = setup("setup4_pad", "Dark", 3, worked = true, pad = true)
     @Test @Config(qualifiers = SQUARE) fun setup2Square() = setup("setup2_43", "Dark", 1)
+    @Test @Config(qualifiers = SQUARE) fun setup2SquarePad() = setup("setup2_43_pad", "Dark", 1, pad = true)
+    @Test @Config(qualifiers = EVEN) fun setup2Even() = setup("setup2_square", "Dark", 1)
+    @Test @Config(qualifiers = EVEN) fun setup2EvenPad() = setup("setup2_square_pad", "Dark", 1, pad = true)
+    @Test @Config(qualifiers = PHONE) fun setup2Phone() = setup("setup2_phone", "Dark", 1)
+    @Test @Config(qualifiers = PHONE) fun setup2PhonePad() = setup("setup2_phone_pad", "Dark", 1, pad = true)
+    @Test @Config(qualifiers = PHONE_SIDE) fun setup2Side() = setup("setup2_phone_side", "Dark", 1)
+    @Test @Config(qualifiers = PHONE_SIDE) fun setup2SidePad() = setup("setup2_phone_side_pad", "Dark", 1, pad = true)
+    /** Held upright with a real camera cutout, higher than 32: the header stands directly below the strip, and a window keeps clear of it. */
+    @Test @Config(qualifiers = PHONE) fun underTheCamera() { make(); app.start(); lateinit var view: android.view.View; show { view = androidx.compose.ui.platform.LocalView.current; Root(app) }; val high = (50 * u).toInt(); val w = rule.onRoot().fetchSemanticsNode().size.width; cutout(view, high, w / 2 - 30, w / 2 + 30)
+        fun top(text: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().minOf { it.boundsInRoot.top }
+        shot("camera_settings"); val header = top("Settings"); org.junit.Assert.assertTrue("the header is clear of the camera and directly below it: ${header / u}", header >= high && header < high + 56 * u)
+        val strip = rule.onAllNodes(androidx.compose.ui.test.hasText("21:47"), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot; org.junit.Assert.assertEquals("28 from the side", 28f, strip.left / u, 1f); org.junit.Assert.assertTrue("inside the strip", strip.bottom <= high)
+        on { it.show(ChangesWindow(it, java.io.File("../CHANGELOG.md").readText())) }; shot("camera_window"); val t = top("What changed"); org.junit.Assert.assertTrue("the window is clear of the camera: ${t / u}", t >= high) }
     @Test @Config(qualifiers = PHONE) fun setup3Phone() = setup("setup3_phone", "Dark", 2)
 
     private fun splash(name: String, t: Float, theme: String = "Dark") { open({ it.copy(theme = theme) }, splash = t); shot(name) }

@@ -41,7 +41,6 @@ class SetupScreen(app: App) : Layer(app, "") {
         Step.LOCK -> if (app.s.words) "words" else "numbers"
         Step.READY -> if (worked) "done" else if (app.grants.ready) "try" else "back"
     }
-    override val hints get() = if (step == Step.WELCOME) listOf(Hint(Btn.A, "Select")) else listOf(Hint(Btn.A, "Select"), Hint(Btn.B, "Back"))
     private fun go(d: Int) { step = Step.entries[(step.ordinal + d).coerceIn(0, 3)]; if (!again) app.change { it.copy(setupStep = step.ordinal) }; scroll.dispatchRawDelta(-100_000f); focus.at = home() }
     override fun back(): Boolean { if (step != Step.WELCOME) { go(-1); return true }; if (again) { app.close(this); return true }; app.device.leave(); return true }
 
@@ -85,10 +84,10 @@ class SetupScreen(app: App) : Layer(app, "") {
 
     @Composable override fun Draw() { val pal = app.pal; val l = Step.entries; val i = step.ordinal
         LaunchedEffect(app.grants) { look() }
-        // the last line stands clear of Android's own bar and above an open keyboard, wherever they show
+        // the buttons stand clear of Android's own bar and above an open keyboard, wherever they show
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)).then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) {
             Strip()
-            FireSetupFrame(FireApp.Roost, pal, l.map { it.word }, i, title(), Modifier.weight(1f), text(), compact = app.narrow, animate = app.animate, hints = hintsOf(this@SetupScreen), bar = app.showsHints, content = {
+            FireSetupFrame(FireApp.Roost, pal, l.map { it.word }, i, title(), compact = app.narrow, upright = app.upright, modifier = Modifier.weight(1f), text = text(), animate = app.animate, content = {
                 if (step != Step.READY || app.grants.ready) Column(Modifier.weight(1f, false).wider().fireListFade(scroll).verticalScroll(scroll).padding(vertical = 8.dp, horizontal = FireSpec.EDGE), Arrangement.spacedBy(12.dp)) { when (step) {
                     Step.WELCOME -> { if (app.link.there) { Row("match", "Match Hearth", "Theme, accent and sound volume come from Hearth", app.s.matchHearth); Row("layout", "Use Hearth’s button layout", "The same button confirms in both", app.s.hearthButtons) }
                         if (asksButton) { val sub = if (app.s.confirmLetter.isNotEmpty()) "${app.letters.value}. Press to change" else "Press here, then press the button you use to confirm"
@@ -106,20 +105,22 @@ class SetupScreen(app: App) : Layer(app, "") {
                     Step.READY -> Cards { m -> Opt("try", "Try it now", if (worked) "It opened. Press to see it again" else "Shows your lockscreen, as it will be", m, FireSetupTask(worked, true)) }
                 } }
             }) {
-                if (step != Step.WELCOME) Pill(this@SetupScreen, "back", "Back")
-                when (step) { Step.READY -> if (worked) Pill(this@SetupScreen, "done", "Done", style = FireButtonStyle.Accent) else Pill(this@SetupScreen, "skip", "Skip")
-                    Step.ACCESS -> Pill(this@SetupScreen, "next", fireSetupNext(true, app.grants.ready && app.grants.notes), style = if (app.grants.ready) FireButtonStyle.Accent else FireButtonStyle.Glass)
-                    else -> Pill(this@SetupScreen, "next", "Next", style = FireButtonStyle.Accent) }
+                // the setup has no hints: the key that goes back stands in its button
+                if (step != Step.WELCOME) Wide("back", "Back", key = if (app.controller) app.letter(Btn.B) else null)
+                when (step) { Step.READY -> if (worked) Wide("done", "Done", main = true) else Wide("skip", "Skip")
+                    Step.ACCESS -> Wide("next", fireSetupNext(true, app.grants.ready && app.grants.notes), main = app.grants.ready)
+                    else -> Wide("next", "Next", main = true) }
             }
         }
     }
+    @Composable private fun Wide(id: String, label: String, main: Boolean = false, key: String? = null) = FireWideButton(label, app.pal, lit(id), Modifier.item(this, id, label), main, key = key, animate = app.animate)
     @Composable private fun Row(id: String, title: String, sub: String, on: Boolean?) { val pal = app.pal; val lit = lit(id); val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().follow(this, id).fireFocus(lit, FireFocusKind.Grow, FireSpec.CARD_RADIUS, pal, app.animate).clip(shape).fireFocusFill(lit, pal, shape, app.animate, Modifier.fireGlass(pal, shape)).item(this, id, title).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Txt(title, FireType.SETUP_CHOICE, fireInk(lit, pal.onFocus, pal.text, app.animate), weight = FontWeight.SemiBold); Txt(sub, FireType.SMALL, fireInk(lit, pal.onFocusSub, pal.sub, app.animate), lines = 2) }
             if (on != null) FireSwitch(on, pal, onFocusFill = lit) } }
-    /** Two cards beside each other and equally high; under each other on a phone. */
+    /** Two cards beside each other and equally high, on 4:3 too; under each other held upright. */
     @Composable private fun Cards(content: @Composable (Modifier) -> Unit) {
-        if (app.narrow) Column(verticalArrangement = Arrangement.spacedBy(FireSpec.EDGE)) { content(Modifier.fillMaxWidth()) }
+        if (app.narrow && app.upright) Column(verticalArrangement = Arrangement.spacedBy(FireSpec.EDGE)) { content(Modifier.fillMaxWidth()) }
         else androidx.compose.ui.layout.Layout({ content(Modifier) }) { m, c -> val gap = FireSpec.GAP.roundToPx(); val under = 16.dp.roundToPx(); val w = (c.maxWidth - gap) / 2
             val rows = m.chunked(2).map { r -> val h = r.maxOf { it.minIntrinsicHeight(w) }; r.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(w, h)) } }
             layout(c.maxWidth, rows.sumOf { it[0].height } + under * (rows.size - 1).coerceAtLeast(0)) { var y = 0; rows.forEach { r -> r.forEachIndexed { i, x -> x.place(i * (w + gap), y) }; y += r[0].height + under } } } }

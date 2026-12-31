@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -44,9 +45,12 @@ fun Clock() {
     val c = LocalClock.current ?: now()
     FireStatus(c.first, c.second, app.pal)
 }
-/** The strip beside the camera, held upright, with the time and the battery. */
+/** The strip beside the camera, held upright, with the time and the battery. Pages stand under it, windows keep clear of it by [stripHeight]. */
 @Composable
-fun Strip() { val app = LocalApp.current; if (app.upright) { val c = LocalClock.current ?: now(); FireCameraStrip(c.first, c.second, app.pal) } }
+fun Strip() { val app = LocalApp.current; if (app.upright) { val c = LocalClock.current ?: now(); FireCameraStrip(c.first, c.second, app.pal, height = stripHeight()) } }
+/** As high as the camera's cutout and Android's status bar, at least 24: the kit's own measure. */
+@Composable
+fun stripHeight(): Dp { val d = LocalDensity.current; val room = WindowInsets.displayCutout.union(WindowInsets.statusBars).getTop(d); return maxOf(24.dp, with(d) { room.toDp() }) }
 /** The bar with the hints of [layer]. */
 @Composable
 fun HintBar(layer: Layer, hints: List<FireHint>) = FireBottomBar(layer.app.pal, hints, side = layer.app.side)

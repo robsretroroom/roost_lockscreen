@@ -33,6 +33,8 @@ const val WIDE = "w1280dp-h720dp-land-mdpi"      // a handheld, 16:9
 const val SQUARE = "w960dp-h720dp-land-mdpi"     // a handheld, 4:3
 const val PHONE = "w412dp-h916dp-port-hdpi"      // a phone, held upright
 const val SMALL = "w640dp-h360dp-land-hdpi"      // the smallest screen that shows the panel in the settings
+const val PHONE_SIDE = "w916dp-h412dp-land-hdpi" // the same phone, held sideways
+const val EVEN = "w720dp-h720dp-mdpi"           // a square screen
 const val SMALL_PHONE = "w360dp-h640dp-port-xhdpi"
 
 /** Tuesday, 29 December 2026, 21:47: the time of every picture. */
@@ -115,6 +117,11 @@ abstract class Shots {
     fun on(f: (App) -> Unit) { rule.runOnUiThread { f(app) }; settle() }
     fun press(vararg b: Btn) { b.forEach { x -> rule.runOnUiThread { app.press(x) }; settle(60) } }
     fun shot(name: String) { settle(); rule.onRoot().captureRoboImage("build/screens/$name.png") }
+    /** A real camera cutout, as Android reports it: [high] pixels at the top, the camera from [left] to [right]. Both ways to ask for it answer. */
+    fun cutout(view: android.view.View, high: Int, left: Int, right: Int) { rule.runOnUiThread {
+        val none = android.graphics.Insets.NONE; val c = android.view.DisplayCutout(android.graphics.Insets.of(0, high, 0, 0), null, android.graphics.Rect(left, 0, right, high), null, null)
+        val i = android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.statusBars(), none).setInsets(android.view.WindowInsets.Type.displayCutout(), android.graphics.Insets.of(0, high, 0, 0)).setDisplayCutout(c).build()
+        val root = view.rootView.parent; root.javaClass.getDeclaredField("mLastWindowInsets").apply { isAccessible = true }.set(root, i); view.dispatchApplyWindowInsets(i) }; settle(400) }
     val at get() = app.top!!.focus.at
     val u get() = RuntimeEnvironment.getApplication().resources.displayMetrics.let { unit(it.widthPixels.toFloat(), it.heightPixels.toFloat(), it.density) }
 

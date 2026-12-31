@@ -69,7 +69,7 @@ fun Root(app: App, splashAt: Float? = null) = Units(app) {
             // the newest thing over the page; those under it wait
             val t = app.overlays.lastOrNull()
             if (t != null) key(t) { Over(app, t) }
-            app.note?.let { n -> Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = FireSpec.EDGE + if (app.showsHints) FireSpec.BAR else 0.dp), contentAlignment = Alignment.BottomCenter) { FireMessage(n.text, pal, ok = n.ok) } }
+            app.note?.let { n -> Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = FireSpec.EDGE + if (app.top is SetupScreen) FireWideSpec.BUTTON + FireWideSpec.EDGE else if (app.showsHints) FireSpec.BAR else 0.dp), contentAlignment = Alignment.BottomCenter) { FireMessage(n.text, pal, ok = n.ok) } }
             if (app.splash || splashAt != null) Splash(app, splashAt)
         }
         // whatever a screen does: the focus never stands on something that isn't drawn
@@ -85,7 +85,7 @@ private fun Over(app: App, t: Layer) {
     val close = Modifier.focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, indication = null) { app.touch { app.sounds.back(); t.back() } }
     // the panels stand beside the dimmed layer, never inside it: Compose would crash
     FireScrim(pal, close)
-    Box(Modifier.fillMaxSize().padding(bottom = if (app.showsHints) FireSpec.BAR else 0.dp).then(if (app.upright) Modifier.padding(top = 32.dp) else Modifier.fireClearOfCamera())) { t.Draw() }
+    Box(Modifier.fillMaxSize().padding(bottom = if (app.showsHints) FireSpec.BAR else 0.dp).then(if (app.upright) Modifier.padding(top = stripHeight()) else Modifier.fireClearOfCamera())) { t.Draw() }
     if (app.showsHints) Bar(app, t)
 }
 @Composable

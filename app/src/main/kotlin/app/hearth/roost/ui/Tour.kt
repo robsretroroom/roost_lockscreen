@@ -29,7 +29,7 @@ class Tour(app: App) : Layer(app, "next") {
         else -> "System shows what Roost may do, and has a log you can copy. If Roost ever fails, it turns itself off and brings Android’s lockscreen back." }
     override fun exists(id: String) = id == "next" || id == "back" && step > 0 || id == "skip" && step < 4 && (step == 0 || !keys)
     override fun home() = "next"
-    override val hints get() = listOfNotNull(Hint(Btn.A, "Select"), if (step > 0) Hint(Btn.B, "Back") else null, Hint(Btn.START, "Skip tour"))
+    override val hints get() = listOfNotNull(Hint(Btn.A, if (step < 4) "Next" else "Finish"), if (step > 0) Hint(Btn.B, "Back") else null, Hint(Btn.START, "Skip tour"))
     private fun end() { app.close(this); app.screen?.let { it.focus.at = it.home() } }
     override fun press(id: String) { when (id) { "back" -> { app.sounds.back(); step-- }; "skip" -> end(); else -> if (step < 4) step++ else end() }; focus.at = "next" }
     override fun back(): Boolean { if (step > 0) { step--; focus.at = "next" } else end(); return true }

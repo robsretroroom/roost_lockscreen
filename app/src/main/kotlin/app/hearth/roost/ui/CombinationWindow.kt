@@ -62,9 +62,10 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
     override fun move(dir: Btn) = false
     override fun button(b: Btn): Boolean { if (b == Btn.SELECT) back() else if (b == Btn.START) finish() else return false; return true }
     override fun back(): Boolean { end(false); return true }
-    /** The bar, with the ring round B while it is held. */
-    @Composable fun Bar(list: List<FireHint>) = FireBottomBar(app.pal, list, side = app.side, item = { h ->
-        if (h.label == LEAVE || h.label == OVER) FireHoldHint(h, { share }, app.pal, onHold = { hold(true) }, onLet = { hold(false) }) else FireHintItem(h, app.pal) })
+    /** The bar, with the ring round B while it is held. A hint that is held gets no larger touch area: a tap beside it must not leave. */
+    @Composable fun Bar(list: List<FireHint>) = FireBottomBar(app.pal, list.map { if (held(it)) it.copy(onClick = null) else it }, side = app.side, item = { h ->
+        if (held(h)) FireHoldHint(list.firstOrNull(::held) ?: h, { share }, app.pal, onHold = { hold(true) }, onLet = { hold(false) }) else FireHintItem(h, app.pal) })
+    private fun held(h: FireHint) = h.label == LEAVE || h.label == OVER
     @Composable override fun Draw() {
         val runs = holding || share > 0f
         LaunchedEffect(runs) { if (!runs) return@LaunchedEffect; var last = -1L; while (isActive) withFrameNanos { t -> if (last >= 0) step(((t - last) / 1_000_000).coerceIn(0, 1000)); last = t } }

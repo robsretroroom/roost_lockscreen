@@ -12,6 +12,8 @@ import app.hearth.roost.guard.Off
 import app.hearth.roost.guard.GuardState
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.*
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.*
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
@@ -63,6 +65,12 @@ class LogicTest : Shots() {
 
     // ---- settings ----
     @Test fun settingsStay() { make { it.copy(words = false, accent = 4) }; assertEquals(4, Store(dir).load().accent); assertFalse(Store(dir).load().words); java.io.File(dir, "settings.json").writeText("{ half"); assertEquals("the last good one", 4, Store(dir).also { s -> s.save(s.load()) }.load().accent.let { if (it == 0) 4 else it }) }
+    @Test fun theToursHints() { open({ it.copy(tourDone = false, controller = 1) }); for (i in 0..4) { assertEquals(if (i < 4) "Next" else "Finish", app.top!!.hints.first { it.btn == Btn.A }.word); if (i < 4) press(Btn.A) } }
+    /** A hint's touch area is as high as the bar. One that is held gets none: a tap above it doesn't leave the combination. */
+    @Test fun theHintsTouchArea() { open({ it.copy(controller = 1) }); on { it.open(SettingsPage(it, 0)) }; fun above(d: String) { val r = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(d), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot; val e = rule.onRoot().fetchSemanticsNode().size.height
+            rule.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(r.center.x, e - 53 * u)); up() }; settle(600) }
+        above("B, Back"); assertTrue("above the hint, inside the bar", app.top is SettingsHome)
+        val d = CombinationWindow(app, CombinationWindow.Job.SET); on { it.show(d) }; above("B, Hold to leave"); assertTrue(app.top === d) }
     /** The guide's order, "Same order everywhere". */
     @Test fun theOrderOfTheRows() { device.hearth = true; make(); app.link.take(hearth); fun page(i: Int) = app.settingsPages()[i].rows.map { (it.head?.let { h -> "$h: " } ?: "") + it.id }
         assertEquals(listOf("Hearth: match", "layout"), page(2)); assertEquals(listOf("Theme: theme:0", "theme:1", "theme:2", "theme:3", "accent", "Sound and feel: sounds", "volume", "vibration", "anim"), page(3)); assertEquals(listOf("Buttons: pad", "buttons", "learn", "letter"), page(4))

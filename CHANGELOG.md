@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0-rc6
+**Firelight:** a setup with one large row of buttons, the same in every app.
+
+- The buttons of the setup are larger and stand in one row, "Next" always at the right. With a controller, "Back" shows the button that goes back.
+- Held upright, the setup shows the logo in every step, and one card in each row. On a 4:3 screen two cards stand beside each other.
+- Held upright, the time and the battery stand further from the edges, and windows keep clear of the camera however large it is.
+- The hints at the bottom are easier to tap.
+- In the tour, the hint for the confirm button says "Next".
+- Licence texts fill the width of the screen.
+
+For developers: this version uses kit 41, https://github.com/robsretroroom/firelight_kit/tree/d5612c8
+
 ## 0.3.0-rc5
 **Firelight:** the settings in the family's order, and a sound for the power button.
 
