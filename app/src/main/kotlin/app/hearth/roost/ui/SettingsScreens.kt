@@ -172,7 +172,10 @@ class SettingsHome(app: App) : Layer(app, "card:${app.lastPage}") {
     override fun back(): Boolean { app.device.leave(); return true }
     override fun button(b: Btn): Boolean { if (b != Btn.L1 && b != Btn.R1) return false; app.open(SettingsPage(app, app.lastPage)); return true }
     @Composable override fun Draw() { val pal = app.pal; val pages = app.settingsPages()
-        LaunchedEffect(focus.at, grid.maxValue) { val i = focus.at.drop(5).toIntOrNull() ?: return@LaunchedEffect; val col = if (app.narrow) 2 else 3; val r = i / col; val last = 5 / col; val to = if (r == 0) 0 else if (r == last) grid.maxValue else grid.maxValue / 2; if (app.animate) grid.animateScrollTo(to) else grid.scrollTo(to) }
+        // on a tour the card with the focus only comes just into view: so there is the most room above it for the tour's card
+        val tour = app.overlays.lastOrNull() is Tour; val real = if (LocalSize.current.width >= FireSettingsHomeSpec.WIDE) 3 else 2; val d = LocalDensity.current
+        LaunchedEffect(focus.at, grid.maxValue, tour) { val i = focus.at.drop(5).toIntOrNull() ?: return@LaunchedEffect; val col = if (app.narrow) 2 else 3; val r = i / col; val last = 5 / col
+            val to = if (tour) with(d) { val n = i / real; (FireSpec.EDGE * 2 + FireSettingsHomeSpec.CARD_HEIGHT * (n + 1) + FireSpec.GAP * n).roundToPx() - grid.viewportSize }.coerceIn(0, grid.maxValue) else if (r == 0) 0 else if (r == last) grid.maxValue else grid.maxValue / 2; if (app.animate) grid.animateScrollTo(to) else grid.scrollTo(to) }
         Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) { Strip()
             FireSettingsHome(FireApp.Roost, "Roost", pages.take(3).map { it.card!! }, pal, if (app.top === this@SettingsHome) focus.at.removePrefix("card:").toIntOrNull() ?: -1 else -1, Modifier.weight(1f), app.animate, headerRight = { Clock() }, hints = hintsOf(this@SettingsHome), cardModifier = { Modifier.item(this@SettingsHome, "card:$it") }, gridState = grid,
                 shared = FireSettingsBottomRow.map { if (it.title == "System" && app.updates.state.available != null) it.copy(badge = "Update") else it }, bar = app.showsHints) } }

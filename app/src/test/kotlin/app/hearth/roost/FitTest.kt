@@ -65,6 +65,28 @@ class FitTest : Shots() {
     @Test @Config(qualifiers = SMALL) fun everyWindowOnTheSmallestScreen() = fit(1)
     @Test @Config(qualifiers = SMALL_PHONE) fun everyWindowOnASmallPhone() = fit(0)
 
+    /** No card of the tour covers what it speaks of: with the controller and by touch, with the short texts and those with Hearth and a combination. */
+    private fun tour() { val bad = ArrayList<String>(); device.hearth = true; open({ it.copy(controller = 1) }) { it.link.take(hearth) }; val screen = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        for (mine in listOf(false, true)) for (pad in 1..2) { if (mine) keeper.combination.save(List(4) { Place.UP }); on { it.closeAll(); it.change { s -> s.copy(controller = pad) }; it.startTour() }; val floor = screen.bottom - if (app.showsHints) 56 * u else 0f
+            for (i in 0..4) { settle(600); val t = app.top as Tour; assertEquals(i, t.step); val n = "card ${i + 1}, ${if (pad == 1) "controller" else "touch"}"; val inside = hasAnyAncestor(hasTestTag("tour")); val card = rule.onNodeWithTag("tour", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                println("TOUR $n: ${listOf(card.left, card.top, card.width, card.height).map { (it / u).toInt() }}")
+                if (card.left < 0f || card.top < 0f || card.right > screen.right || card.bottom > floor + 1) bad += "$n isn't on the screen: $card"
+                val item = t.items(1f).map { it.first }; assertEquals(n, if (i == 0) 0 else 1, item.size)
+                for (r in item) { if (r.overlaps(card)) bad += "$n covers what it speaks of: $card over $r"; if (r.top < 56 * u - 1 || r.bottom > floor + 1) bad += "$n: what it speaks of isn't on the screen: $r" }
+                val buttons = listOf("back", "skip", "next").filter { t.exists(it) }.map { t.focus.places[it]!! }; for (b in buttons) if (b.left < card.left || b.right > card.right || b.bottom > card.bottom || b.height < 44 * u - 1.5f) bad += "$n: a button isn't whole: $b in $card"; buttons.zipWithNext { a, b -> if (b.left < a.right) bad += "$n: buttons overlap" }
+                rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and inside, useUnmergedTree = true).fetchSemanticsNodes().also { assertTrue(n, it.size >= 4) }.forEach { x -> val l = ArrayList<TextLayoutResult>(); x.config[SemanticsActions.GetTextLayoutResult].action!!(l); l.firstOrNull()?.let { if (it.size.height < it.multiParagraph.height - 1.5f || it.isLineEllipsized(it.lineCount - 1)) bad += "$n: “${it.layoutInput.text}” is cut off" } }
+                press(Btn.A) }
+            assertTrue("the tour is over", app.overlays.isEmpty()) }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty()) }
+    @Test fun theTourOnAHandheld() = tour()
+    @Test @Config(qualifiers = SQUARE) fun theTourOnFourToThree() = tour()
+    @Test @Config(qualifiers = "w640dp-h480dp-land-mdpi") fun theTourOnASmallFourToThree() = tour()
+    @Test @Config(qualifiers = EVEN) fun theTourOnASquareScreen() = tour()
+    @Test @Config(qualifiers = SMALL) fun theTourOnTheSmallestScreen() = tour()
+    @Test @Config(qualifiers = PHONE) fun theTourOnAPhone() = tour()
+    @Test @Config(qualifiers = PHONE_SIDE) fun theTourOnAPhoneHeldSideways() = tour()
+    @Test @Config(qualifiers = SMALL_PHONE) fun theTourOnASmallPhone() = tour()
+
     /** The hint "A" under a window presses only what has the focus in that window, also when a finger opened it. Nothing behind it is ever pressed. */
     private fun hintA() { open({ it.copy(controller = 1) }); device.inst = false; var pressed = 0
         for ((n, make) in windows(app).filter { it.first != "CombinationWindow, set" && it.first != "CombinationWindow, remove" && it.first != "LearnWindow" }) { on { it.goHome(); it.change { s -> s.copy(theme = "Dark") }; it.open(SettingsPage(it, 3)) }; val page = app.top!!; assertEquals("behind it A would choose Light", "theme:0", at); lateinit var w: Window; on { it.touch { w = make(); it.show(w) } }; assertTrue(app.touched)

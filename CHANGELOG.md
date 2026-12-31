@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-rc9
+**Firelight:** the tour never covers what it speaks of.
+
+- Fixed: on 4:3, square and very small screens a card of the tour could lie over the part of the settings it speaks of. It stands beside it now, or above it.
+
+For developers: this version uses kit 42, https://github.com/robsretroroom/firelight_kit/tree/cbb11ad
+
 ## 0.3.0-rc8
 **Firelight:** the lockscreen says when a game is still running, and the settings open where you left them.
 

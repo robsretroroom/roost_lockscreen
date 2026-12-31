@@ -66,6 +66,11 @@ class ShotsPagesTest : Shots() {
     @Test fun lookByHearth() { device.hearth = true; make { it.copy(matchHearth = true, hearthButtons = true) }; app.link.take(hearth); app.start(); show { Root(app) }; on { it.open(SettingsPage(it, 3)) }; shot("settings_look_hearth"); repeat(4) { press(Btn.DOWN) }; press(Btn.RIGHT); shot("settings_look_hearth_colour") }
     @Test fun lookEnd() { open(); on { it.open(SettingsPage(it, 3)) }; repeat(10) { press(Btn.DOWN) }; shot("settings_look_end") }
     @Test fun tour() { open({ it.copy(tourDone = false) }); for (i in 1..5) { settle(500); shot("tour$i"); press(Btn.A) } }
+    private fun tourFits(end: String, cards: IntRange, pad: Int = 1) { open({ it.copy(tourDone = false, controller = pad) }); for (i in 1..5) { settle(500); if (i in cards) shot("tour${i}_$end"); press(Btn.A) } }
+    @Test @Config(qualifiers = SQUARE) fun tourSquare() = tourFits("43", 2..5)
+    @Test @Config(qualifiers = SQUARE) fun tourSquareTouch() = tourFits("43_touch", 4..4, 2)
+    @Test @Config(qualifiers = EVEN) fun tourEven() = tourFits("square", 2..5)
+    @Test @Config(qualifiers = SMALL) fun tourSmall() = tourFits("small", 4..5)
     @Test fun tourLight() { open({ it.copy(tourDone = false, theme = "Light") }); press(Btn.A); shot("tour2_light") }
     @Test fun windows() { open(); on { it.show(it.pinQuestion()) }; shot("window_pin"); on { it.closeAll(); it.show(CombinationWindow(it, CombinationWindow.Job.SET)); it.tap(Place.UP); it.tap(Place.UP) }; shot("window_combination"); on { repeat(3) { _ -> it.tap(Place.UP) } }; shot("window_combination_confirm"); on { it.entering!!(null); repeat(5) { _ -> it.tap(Place.UP) } }; shot("window_combination_again"); on { it.entering = null; it.closeAll(); it.show(ChangesWindow(it, it.changesText()!!)) }; shot("window_changes"); on { it.closeAll(); it.show(AboutWindow(it)) }; shot("window_about"); on { it.closeAll(); it.show(CrashScreen(it, "x")) }; shot("window_crash"); on { it.closeAll(); it.show(SliderWindow(it, "Background blur", 12, 30, 1, "") {}) }; shot("window_blur") }
     @Test fun wallpaperRows() { open({ it.copy(wallpaper = "x") }); on { it.open(SettingsPage(it, 0)) }; repeat(6) { press(Btn.DOWN) }; shot("settings_lock_picture") }
