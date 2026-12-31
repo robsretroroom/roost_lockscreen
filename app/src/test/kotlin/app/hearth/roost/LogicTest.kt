@@ -66,6 +66,17 @@ class LogicTest : Shots() {
     // ---- settings ----
     @Test fun settingsStay() { make { it.copy(words = false, accent = 4) }; assertEquals(4, Store(dir).load().accent); assertFalse(Store(dir).load().words); java.io.File(dir, "settings.json").writeText("{ half"); assertEquals("the last good one", 4, Store(dir).also { s -> s.save(s.load()) }.load().accent.let { if (it == 0) 4 else it }) }
     @Test fun theToursHints() { open({ it.copy(tourDone = false, controller = 1) }); for (i in 0..4) { assertEquals(if (i < 4) "Next" else "Finish", app.top!!.hints.first { it.btn == Btn.A }.word); if (i < 4) press(Btn.A) } }
+    /** Next at the far right of the card on every step, Back at the left, Skip tour after it. */
+    private fun tourButtons(pad: Int) { open({ it.copy(tourDone = false, controller = pad) }); var right = 0f; for (i in 0..4) { settle(500); val p = app.top!!.focus.places; val on = listOf("back", "skip", "next").filter { app.top!!.exists(it) }.map { p[it]!! }; assertEquals("in this order", on.sortedBy { it.left }, on); val title = rule.onAllNodes(androidx.compose.ui.test.hasText("${i + 1} OF 5"), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
+            if (on.size > 1) assertEquals("the first at the left edge", title.left, on[0].left, 2f); val w = minOf(400f * u, rule.onRoot().fetchSemanticsNode().size.width - 24 * u); assertEquals("Next at the right edge", title.left + w - 44 * u, p["next"]!!.right, 2f); right = p["next"]!!.right; if (i < 4) press(Btn.A) }; assertTrue(right > 0) }
+    @Test fun theToursButtons() = tourButtons(1)
+    @Test @org.robolectric.annotation.Config(qualifiers = SQUARE) fun theToursButtonsByTouch() = tourButtons(2)
+    @Test @org.robolectric.annotation.Config(qualifiers = PHONE) fun theToursButtonsOnAPhone() = tourButtons(2)
+    /** Only drawn lines go, and not one word of any licence. */
+    @Test fun licencesWithoutLines() { val l = app0().licences(); assertEquals(FireAboutWords.COPYRIGHT, l[0].owner); val line = Regex("(?m)^\\s*[-=]{5,}\\s*$"); assertTrue(l.none { line.containsMatchIn(it.text) }); fun words(t: String) = t.split(Regex("\\s+")).filter { it.isNotEmpty() && !Regex("-{5,}|={5,}").matches(it) }
+        for ((name, file) in listOf("Roost" to "../LICENSE", "AndroidX and Compose" to "../licences/Apache-2.0.txt", "Fraunces" to "../licences/Fraunces.txt")) { val was = words(java.io.File(file).readText()); assertEquals(name, was, words(l.first { it.name == name }.text).takeLast(was.size)) }
+        assertEquals("a\n\nb\n\nc", withoutLines("a\n-----\nb\n  ======  \nc")); for (t in listOf("----", "a ----- b", "-----x", "--==--", "- one")) assertEquals(t, withoutLines(t)) }
+    private fun app0(): App { open(); return app }
     /** A hint's touch area is as high as the bar. */
     @Test fun theHintsTouchArea() { open({ it.copy(controller = 1) }); on { it.open(SettingsPage(it, 0)) }; fun above(d: String) { val r = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(d), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot; val e = rule.onRoot().fetchSemanticsNode().size.height
             rule.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(r.center.x, e - 53 * u)); up() }; settle(600) }

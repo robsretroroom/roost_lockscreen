@@ -81,6 +81,10 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     val animate get() = s.animations && !stillAndroid
     val controller get() = fireControllerInUse(FireControllerMode.entries[s.controller.coerceIn(0, 2)])
     val showsHints get() = !narrow || controller
+    /** Whether a window over the page has its hints below it. The setup has none; only the combination needs them there too: its ring for holding B is in them. */
+    val windowHints get() = showsHints && (screen !is SetupScreen || top is CombinationWindow)
+    /** The setup's large buttons. They make room while the combination's hints stand in their place, so nothing ever lies on "Next". */
+    val setupRow get() = screen is SetupScreen && !(windowHints && top is CombinationWindow)
 
     val link = HearthLink(this)
     /** The wallpaper, blurred and ready to draw. */

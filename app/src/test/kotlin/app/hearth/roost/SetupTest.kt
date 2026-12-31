@@ -3,6 +3,8 @@ package app.hearth.roost
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.*
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import org.junit.Assert.*
 import org.junit.Test
@@ -33,6 +35,23 @@ class SetupTest : Shots() {
     @Test fun theLargeRow() = row(false)
     @Test @Config(qualifiers = SQUARE) fun theLargeRowOnASquareScreen() = row(false)
     @Test @Config(qualifiers = PHONE) fun theLargeRowOnAPhone() = row(true)
+    /** "Skip" is glass, "Next" has the accent: what the picture shows in the middle of the button's upper part, without the focus. */
+    @Test fun skipIsAlwaysGlass() { keeper.root = true; device.over = true; device.notes = false; fresh(); on { it.askRoot(true); setup.press("next"); setup.focus.at = "back" }; settle(600)
+        fun accent(): Boolean { val r = setup.focus.places["next"]!!; val p = rule.onRoot().captureToImage().toPixelMap()[(r.left + r.width / 2).toInt(), (r.top + 6 * u).toInt()]; return kotlin.math.abs(p.red - app.pal.accent.red) + kotlin.math.abs(p.green - app.pal.accent.green) + kotlin.math.abs(p.blue - app.pal.accent.blue) < 0.1f }
+        fun word(w: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(w), useUnmergedTree = true).fetchSemanticsNodes().size
+        assertTrue(app.grants.ready); assertEquals("only the notifications are missing", 1, word("Skip")); assertFalse("Skip is glass", accent()); device.notes = true; on { it.back(); setup.focus.at = "back" }; settle(600); assertEquals(1, word("Next")); assertTrue("Next has the accent", accent()) }
+    /** A window inside the setup has no hints and stays above the setup's buttons. Only the combination keeps its bar, and then the buttons make room. */
+    private fun windowsInside() { make { it.copy(setupDone = false, tourDone = false, confirmLetter = "A", controller = 1) }; app.start(); show { Root(app) }; on { it.askRoot(true); repeat(2) { _ -> setup.press("next") } }
+        fun has(d: String) = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(d, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        for (c in 1..2) { on { it.change { s -> s.copy(controller = c) } }; settle(300); val next = setup.focus.places["next"]!!
+            for (w in listOf<() -> Window>({ app.pinQuestion() }, { LearnWindow(app) })) { on { it.show(w()) }; settle(400); assertFalse(app.windowHints); assertTrue(app.setupRow); assertFalse("no hints", has("A, Select") || has("B, Back")); val t = app.top!!; assertTrue("$c ${t.javaClass.simpleName}", t.focus.places.isNotEmpty() && t.focus.places.values.all { it.bottom + 20 * u <= next.top }); on { it.closeAll() }; app.learning = null; settle(300) }
+            on { it.show(CombinationWindow(it, CombinationWindow.Job.SET)) }; settle(400); assertEquals("the combination's hints, where there is a bar", app.showsHints, has("Hold to leave")); assertEquals("they or the buttons, never both", !app.showsHints, app.setupRow)
+            if (app.setupRow) assertTrue("above Next", rule.onAllNodes(androidx.compose.ui.test.hasText("Cancel"), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot.bottom + 20 * u <= next.top)
+            on { it.top!!.back() }; settle(300); assertTrue(app.setupRow); assertTrue(app.top is SetupScreen); assertNull(app.entering) } }
+    @Test fun windowsInsideTheSetup() = windowsInside()
+    @Test @Config(qualifiers = SQUARE) fun windowsInsideTheSetupOnASquareScreen() = windowsInside()
+    @Test @Config(qualifiers = SMALL) fun windowsInsideTheSetupOnASmallScreen() = windowsInside()
+    @Test @Config(qualifiers = PHONE) fun windowsInsideTheSetupOnAPhone() = windowsInside()
     /** Down leads from the step to its buttons and up back again; the focus is always on something that is drawn. */
     private fun ways() { keeper.root = false; device.over = false; device.notes = false; device.hearth = true; make { it.copy(setupDone = false, tourDone = false, confirmLetter = "", controller = 1) }; app.link.take(hearth); app.start(); show { Root(app) }; fun low() = at in setOf("next", "back", "done", "skip")
         for (step in SetupScreen.Step.entries) { assertEquals(step, setup.step); val f = setup.focus; assertTrue("$step: $at", at in f.places); var n = 0; while (!low()) { press(Btn.DOWN); assertTrue("$step: $at isn't drawn", at in f.places); assertTrue("$step: down never comes to the buttons", n++ < 9) }

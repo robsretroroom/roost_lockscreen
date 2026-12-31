@@ -28,6 +28,11 @@ class ShotsPagesTest : Shots() {
     @Test @Config(qualifiers = PHONE) fun setup2PhonePad() = setup("setup2_phone_pad", "Dark", 1, pad = true)
     @Test @Config(qualifiers = PHONE_SIDE) fun setup2Side() = setup("setup2_phone_side", "Dark", 1)
     @Test @Config(qualifiers = PHONE_SIDE) fun setup2SidePad() = setup("setup2_phone_side_pad", "Dark", 1, pad = true)
+    /** Windows inside the setup: no hints, and only the combination keeps its own. */
+    private fun inside(name: String) { make { it.copy(setupDone = false, tourDone = false, setupStep = 1, confirmLetter = "A", controller = 1) }; app.start(); show { Root(app) }; on { it.askRoot(true); it.show(it.pinQuestion()) }; shot("setup_window$name"); on { it.closeAll(); (it.screen as SetupScreen).press("next"); it.show(CombinationWindow(it, CombinationWindow.Job.SET)); it.tap(Place.UP) }; shot("setup_combination$name") }
+    @Test fun windowInTheSetup() = inside(""); @Test @Config(qualifiers = SQUARE) fun windowInTheSetupSquare() = inside("_43"); @Test @Config(qualifiers = PHONE) fun windowInTheSetupPhone() = inside("_phone")
+    @Test fun setup2Skip() { make { it.copy(setupDone = false, tourDone = false, setupStep = 1, confirmLetter = "A", controller = 2) }; keeper.root = true; device.over = true; device.notes = false; app.start(); show { Root(app) }; on { it.askRoot(true) }; shot("setup2_skip") }
+    @Test @Config(qualifiers = PHONE) fun tourPhone() { open({ it.copy(tourDone = false, controller = 2) }); press(Btn.A); shot("tour2_phone") }
     /** Held upright with a real camera cutout, higher than 32: the header stands directly below the strip, and a window keeps clear of it. */
     @Test @Config(qualifiers = PHONE) fun underTheCamera() { make(); app.start(); lateinit var view: android.view.View; show { view = androidx.compose.ui.platform.LocalView.current; Root(app) }; val high = (50 * u).toInt(); val w = rule.onRoot().fetchSemanticsNode().size.width; cutout(view, high, w / 2 - 30, w / 2 + 30)
         fun top(text: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().minOf { it.boundsInRoot.top }

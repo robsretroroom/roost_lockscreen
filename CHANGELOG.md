@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-rc7
+**Firelight:** the last small differences between the apps are gone.
+
+- In the setup, only "Next" is in the accent colour, never "Skip".
+- Windows inside the setup show no hints, and nothing lies on "Next".
+- In the tour, "Next" stands at the right edge of the card, "Back" and "Skip tour" at the left.
+- The licences no longer show lines made only of dashes.
+
+For developers: this version uses kit 41, https://github.com/robsretroroom/firelight_kit/tree/d5612c8
+
 ## 0.3.0-rc6
 **Firelight:** a setup with one large row of buttons, the same in every app.
 

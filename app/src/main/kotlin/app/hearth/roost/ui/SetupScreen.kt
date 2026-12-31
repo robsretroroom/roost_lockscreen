@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -108,12 +109,13 @@ class SetupScreen(app: App) : Layer(app, "") {
                 // the setup has no hints: the key that goes back stands in its button
                 if (step != Step.WELCOME) Wide("back", "Back", key = if (app.controller) app.letter(Btn.B) else null)
                 when (step) { Step.READY -> if (worked) Wide("done", "Done", main = true) else Wide("skip", "Skip")
-                    Step.ACCESS -> Wide("next", fireSetupNext(true, app.grants.ready && app.grants.notes), main = app.grants.ready)
+                    // "Skip" is never in the accent colour
+                    Step.ACCESS -> { val word = fireSetupNext(true, app.grants.ready && app.grants.notes); Wide("next", word, main = word == "Next") }
                     else -> Wide("next", "Next", main = true) }
             }
         }
     }
-    @Composable private fun Wide(id: String, label: String, main: Boolean = false, key: String? = null) = FireWideButton(label, app.pal, lit(id), Modifier.item(this, id, label), main, key = key, animate = app.animate)
+    @Composable private fun Wide(id: String, label: String, main: Boolean = false, key: String? = null) = FireWideButton(label, app.pal, lit(id), Modifier.alpha(if (app.setupRow) 1f else 0f).item(this, id, label), main, key = key, animate = app.animate)
     @Composable private fun Row(id: String, title: String, sub: String, on: Boolean?) { val pal = app.pal; val lit = lit(id); val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().follow(this, id).fireFocus(lit, FireFocusKind.Grow, FireSpec.CARD_RADIUS, pal, app.animate).clip(shape).fireFocusFill(lit, pal, shape, app.animate, Modifier.fireGlass(pal, shape)).item(this, id, title).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Txt(title, FireType.SETUP_CHOICE, fireInk(lit, pal.onFocus, pal.text, app.animate), weight = FontWeight.SemiBold); Txt(sub, FireType.SMALL, fireInk(lit, pal.onFocusSub, pal.sub, app.animate), lines = 2) }
