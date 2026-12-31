@@ -33,7 +33,7 @@ class ShotsPagesTest : Shots() {
         fun top(text: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().minOf { it.boundsInRoot.top }
         shot("camera_settings"); val header = top("Settings"); org.junit.Assert.assertTrue("the header is clear of the camera and directly below it: ${header / u}", header >= high && header < high + 56 * u)
         val strip = rule.onAllNodes(androidx.compose.ui.test.hasText("21:47"), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot; org.junit.Assert.assertEquals("28 from the side", 28f, strip.left / u, 1f); org.junit.Assert.assertTrue("inside the strip", strip.bottom <= high)
-        on { it.show(ChangesWindow(it, java.io.File("../CHANGELOG.md").readText())) }; shot("camera_window"); val t = top("What changed"); org.junit.Assert.assertTrue("the window is clear of the camera: ${t / u}", t >= high) }
+        on { it.show(ChangesWindow(it, "# Changelog\n\n## ${it.version}\n**Firelight:** a window as high as the screen.\n\n" + (1..40).joinToString("\n") { n -> "- Point $n: " + "this window needs all the room there is. ".repeat(5).trim() })) }; shot("camera_window"); val t = top("What changed"); org.junit.Assert.assertTrue("the window fills the height, clear of the camera and close to it: ${t / u}", t >= high && t < high + 60 * u) }
     @Test @Config(qualifiers = PHONE) fun setup3Phone() = setup("setup3_phone", "Dark", 2)
 
     private fun splash(name: String, t: Float, theme: String = "Dark") { open({ it.copy(theme = theme) }, splash = t); shot(name) }

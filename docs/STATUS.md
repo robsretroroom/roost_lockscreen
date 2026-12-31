@@ -1,10 +1,10 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc5**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc5), its commit is the head of the branch `release-0.3.0-rc5`, **kit 40** (`56e4fca`).
+Newest test version: **0.3.0-rc6**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc6), its commit is the head of the branch `release-0.3.0-rc6`, **kit 41** (`d5612c8`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-Nothing yet. After kit 40 and this round come the full versions, if everything fits.
+Nothing yet. After this round come the full versions, if everything fits.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -16,6 +16,7 @@ Nothing yet. After kit 40 and this round come the full versions, if everything f
   later that their card is there.
 - From rc5: the sound when the power button turns the screen off. Is it heard in full before the G2 sleeps, also over a game? Does it stay silent when the screen goes off by itself? The log (Settings, System)
   says each time what the G2 named as the reason.
+- From rc6: the setup again (Settings, System, "Run the setup again"), by touch and with the controller: the large buttons, and the key in "Back".
 - If the G2 keeps Home from the service: Home flashes nothing, Roost comes back to the front, and after unlocking the open app returns. LSPosed would be the next way (it is installed).
 
 ## Paul's decisions that stand neither in the guide nor in the code
@@ -42,6 +43,7 @@ Nothing yet. After kit 40 and this round come the full versions, if everything f
 - A backup of the settings in the Hearth folder, as in the other apps, without the combination.
 
 ## Learned about building and testing
+- `Shots.cutout()` gives a picture test a real camera cutout. It sets it on the window too, because the kit asks the window itself where the camera is.
 - **The sound of the power button** (`OffSound.kt`) asks `dumpsys power` on a thread and in a root session of its own, so Magisk may report Roost twice after a start. An answer later than 1.5 seconds
   stays silent. `input keyevent KEYCODE_SLEEP` is not the power button, `KEYCODE_POWER` is. The emulator only goes off by itself with `stay_on_while_plugged_in` at 0.
 - The tests run in Claude's own workspace too (SDK 36, Gradle 8.11.1): about two minutes. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
