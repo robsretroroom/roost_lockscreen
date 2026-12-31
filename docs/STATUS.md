@@ -1,10 +1,12 @@
 # Where Roost stands
 
 Newest test version: **0.3.0-rc8**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc8), its commit is the head of the branch `release-0.3.0-rc8`, **kit 42** (`cbb11ad`).
+**0.3.0-rc9** (versionCode 9, kit 42) is built on `firelight-kit`: the tour never covers what it speaks of (`Tour.kt`, `FitTest.tour`). Not released: that waits for Paul's word.
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-- **The tour's last card covers what it speaks of** on 4:3, square and very small screens: "System" stands under it (seen while building rc8, older than that). Paul wants it fixed (31 December).
+- **The settings' cards on very small 16:9 screens** (640 to 800 units wide, `SettingsHome`): the page counts three cards in a row there, the kit draws two. So on screens under 370 or so high "Hearth" could stand
+  partly under the hints when it has the focus. Seen in the code while building rc9, not tried, and only corrected for the tour. Paul hasn't said anything about it yet.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
