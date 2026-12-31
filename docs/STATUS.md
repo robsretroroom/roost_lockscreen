@@ -1,7 +1,6 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc8**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc8), its commit is the head of the branch `release-0.3.0-rc8`, **kit 42** (`cbb11ad`).
-**0.3.0-rc9** (versionCode 9, kit 42) is built on `firelight-kit`: the tour never covers what it speaks of (`Tour.kt`, `FitTest.tour`). Not released: that waits for Paul's word.
+Newest test version: **0.3.0-rc9**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc9), its commit is the head of the branch `release-0.3.0-rc9`, **kit 42** (`cbb11ad`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
