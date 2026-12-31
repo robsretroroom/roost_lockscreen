@@ -4,7 +4,7 @@ Newest test version: **0.3.0-rc8**, [release](https://github.com/robsretroroom/r
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-- **The tour's last card covers what it speaks of** on 4:3, square and very small screens: "System" stands under it (seen while building rc8, older than that). Paul hasn't said anything about it yet.
+- **The tour's last card covers what it speaks of** on 4:3, square and very small screens: "System" stands under it (seen while building rc8, older than that). Paul wants it fixed (31 December).
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
