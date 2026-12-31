@@ -4,7 +4,12 @@ Newest test version: **0.3.0-rc7**, [release](https://github.com/robsretroroom/r
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-Nothing yet. After this round come the full versions, if everything fits.
+**The last game shows, but no X hint and no way to start it** (Paul, 31 December 2026, rc not named). `LastGame.why` hides X while the card stays. Hearth always hands over a way to start, so two reasons are left:
+- *A game's app was open* when the screen went off (any emulator Hearth uses, also when only its menu was open). That is on purpose, so nothing unsaved gets lost, but nothing on the screen says so. Open: what
+  the card does then. That is Paul's and the guide's to decide.
+- *Roost couldn't tell which app was open* (the log says "Can't tell which app is open"). `Locker.lock` asks once, and as long as Roost isn't unlocked every later lock keeps that miss: X stays away. To fix: ask
+  again after a miss, and at the next time the screen goes off while the answer is still missing. Not while Roost itself is in front, because then Android would name Roost.
+- Either way the log has to say why X is hidden, without a name of a game or an app. Tests: both reasons, a miss that is answered the second time, locked twice after a miss.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
