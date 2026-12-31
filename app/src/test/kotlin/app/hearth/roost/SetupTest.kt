@@ -3,8 +3,7 @@ package app.hearth.roost
 import app.hearth.roost.guard.Place
 import app.hearth.roost.ui.*
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.onRoot
 import org.junit.Assert.*
 import org.junit.Test
@@ -37,7 +36,7 @@ class SetupTest : Shots() {
     @Test @Config(qualifiers = PHONE) fun theLargeRowOnAPhone() = row(true)
     /** "Skip" is glass, "Next" has the accent: what the picture shows in the middle of the button's upper part, without the focus. */
     @Test fun skipIsAlwaysGlass() { keeper.root = true; device.over = true; device.notes = false; fresh(); on { it.askRoot(true); setup.press("next"); setup.focus.at = "back" }; settle(600)
-        fun accent(): Boolean { val r = setup.focus.places["next"]!!; val p = rule.onRoot().captureToImage().toPixelMap()[(r.left + r.width / 2).toInt(), (r.top + 6 * u).toInt()]; return kotlin.math.abs(p.red - app.pal.accent.red) + kotlin.math.abs(p.green - app.pal.accent.green) + kotlin.math.abs(p.blue - app.pal.accent.blue) < 0.1f }
+        fun accent(): Boolean { val r = setup.focus.places["next"]!!; rule.onRoot().captureRoboImage("build/skip.png"); val p = androidx.compose.ui.graphics.Color(android.graphics.BitmapFactory.decodeFile("build/skip.png").getPixel((r.left + r.width / 2).toInt(), (r.top + 6 * u).toInt())); return kotlin.math.abs(p.red - app.pal.accent.red) + kotlin.math.abs(p.green - app.pal.accent.green) + kotlin.math.abs(p.blue - app.pal.accent.blue) < 0.1f }
         fun word(w: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(w), useUnmergedTree = true).fetchSemanticsNodes().size
         assertTrue(app.grants.ready); assertEquals("only the notifications are missing", 1, word("Skip")); assertFalse("Skip is glass", accent()); device.notes = true; on { it.back(); setup.focus.at = "back" }; settle(600); assertEquals(1, word("Next")); assertTrue("Next has the accent", accent()) }
     /** A window inside the setup has no hints and stays above the setup's buttons. Only the combination keeps its bar, and then the buttons make room. */

@@ -1,6 +1,6 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc6**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc6), its commit is the head of the branch `release-0.3.0-rc6`, **kit 41** (`d5612c8`).
+Newest test version: **0.3.0-rc7**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc7), its commit is the head of the branch `release-0.3.0-rc7`, **kit 41** (`d5612c8`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
@@ -16,6 +16,7 @@ Nothing yet. After this round come the full versions, if everything fits.
   later that their card is there.
 - From rc5: the sound when the power button turns the screen off. Is it heard in full before the G2 sleeps, also over a game? Does it stay silent when the screen goes off by itself? The log (Settings, System)
   says each time what the G2 named as the reason.
+- From rc7: a button combination set inside the setup. Its hints stand where the setup's buttons were; those come back when the window closes.
 - From rc6: the setup again (Settings, System, "Run the setup again"), by touch and with the controller: the large buttons, and the key in "Back".
 - If the G2 keeps Home from the service: Home flashes nothing, Roost comes back to the front, and after unlocking the open app returns. LSPosed would be the next way (it is installed).
 
