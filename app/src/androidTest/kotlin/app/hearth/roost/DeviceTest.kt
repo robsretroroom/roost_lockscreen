@@ -9,6 +9,8 @@ import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.hearth.roost.guard.*
+import app.hearth.roost.ui.SettingsHome
+import app.hearth.roost.ui.SettingsPage
 import app.hearth.roost.ui.unit
 import org.junit.After
 import org.junit.Assert.*
@@ -41,7 +43,10 @@ class DeviceTest {
         @Volatile var root = true
         /** Android's sign for "Home is blocked", StatusBarManager.DISABLE_HOME. */
         const val HOME = 0x00200000L
-        val shell = Shell { cmd, _ -> if (root) sh(cmd) else null }
+        /** The next question which app is open gets no answer: the first one, asked while it locks, and the second one, beside it. [hangs]: and the second one takes its time. */
+        @Volatile var missFirst = false; @Volatile var missSecond = false; @Volatile var hangs = 0L
+        private fun missed(cmd: String): Boolean { if (cmd != Root.OPEN_APP) return false; if (Thread.currentThread().name == "RoostFinds") { if (hangs > 0) Thread.sleep(hangs); return missSecond }; if (missFirst) { missFirst = false; return true }; return false }
+        val shell = Shell { cmd, _ -> if (!root) null else if (missed(cmd)) Out(0, "  mCurrentFocus=null\n  mFocusedApp=null") else sh(cmd) }
     }
     private val ctx: Context get() = ins.targetContext; private val app get() = ctx.applicationContext as RoostApp
     private fun until(what: String, ms: Long = 10_000, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + ms; while (SystemClock.uptimeMillis() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError("still waiting: $what\nfront: ${front()}\n${sh("dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp=|mFocusedWindow'").text}\nsession: ${app.locker.session?.let { "drawn ${it.drawn}, front ${it.activity?.front}, focus ${it.activity?.hasWindowFocus()}, ${it.model.phase} ${it.model.share}, ${it.model.trace}" }}\nlog:\n${app.log.text().lines().takeLast(12).joinToString("\n")}\nAndroid:\n${sh("logcat -b events -d | grep -E 'wm_(create|resume|pause|stop|finish|set_resumed|task)|am_anr|input_focus|am_crash' | tail -26 | cut -c1-170; logcat -d -s ActivityTaskManager:I WindowManager:I | tail -16 | cut -c1-260").text}") }
@@ -67,7 +72,7 @@ class DeviceTest {
     private fun service() = sh("dumpsys activity services ${ctx.packageName}").text.contains("LockService")
 
     @Before fun ready() { root = true; power(true); val k = ctx.getSystemService(android.app.KeyguardManager::class.java); until("Android's own lockscreen is away, as it is for somebody who opens Roost") { if (k.isKeyguardLocked) { sh("wm dismiss-keyguard"); Thread.sleep(400) }; !k.isKeyguardLocked && app.locker.session == null }; app.combination.remove(); sh("cmd statusbar send-disable-flag none"); app.app.change { it.copy(setupDone = true, tourDone = true, wrong = 0) } }
-    @After fun after() { root = true; sh("dumpsys battery reset"); RoostApp.asked = null; RoostApp.heard = null; app.app.change { it.copy(sounds = true) }; sh("settings put system screen_off_timeout 600000"); app.combination.remove(); turn(false); power(true); sh("cmd statusbar send-disable-flag none") }
+    @After fun after() { root = true; missFirst = false; missSecond = false; hangs = 0; sh("dumpsys battery reset"); RoostApp.asked = null; RoostApp.heard = null; app.app.change { it.copy(sounds = true) }; sh("settings put system screen_off_timeout 600000"); app.combination.remove(); turn(false); power(true); sh("cmd statusbar send-disable-flag none") }
 
     @Test fun a_theCommandsAreThere() { assertEquals(Out(0, "").code, sh(Root.CHECK).code); val r = app.guard.root; assertTrue(r.check()); assertEquals(false, r.lockDisabled()); assertTrue(r.setLockDisabled(true)); assertEquals(true, r.lockDisabled()); assertTrue(r.setLockDisabled(false)); openOther(); assertEquals("com.android.settings", r.openApp())
         assertFalse("nothing is blocked yet: ${flags()}", blocked()); assertEquals(0, sh(Watcher.BLOCK).code); assertTrue("Android blocks: ${flags()}", blocked()); assertEquals(0, sh(Watcher.FREE).code); assertFalse("and frees: ${flags()}", blocked()) }
@@ -131,6 +136,29 @@ class DeviceTest {
     @Test fun g_aPinIsLeftAlone() { sh("locksettings set-pin 1234", root = true); try { until("the PIN is set") { app.device.hasPin() }; assertEquals(Refusal.PIN, turn(true)); assertFalse(app.guard.state.on) } finally { sh("locksettings clear --old 1234") }; until("the PIN is gone") { !app.device.hasPin() } }
 
     @Test fun i_aWallpaper() { val b = android.graphics.Bitmap.createBitmap(2600, 1300, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF336699.toInt()) }; val o = java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); val w = Wallpaper(java.io.File(ctx.cacheDir, "wall")); val n = w.take(o.toByteArray().inputStream(), 5)!!; val p = w.picture(n, 12)!!; assertEquals(1920, p.width); assertEquals(960, p.height); assertEquals(0x99.toDouble(), (p.getPixel(0, 0) and 255).toDouble(), 4.0); assertNull(w.take("nothing".byteInputStream(), 6)); w.keepOnly("") }
+
+    /** The card and X, by what was in front when the screen went off: another app, a game's app, and what Android doesn't say the first time, or not at all. Holding A always goes back to it. */
+    @Test fun n_theLastGame() { app.app.change { it.copy(lastGame = true, sounds = true) }; assertNotNull("Hearth's stand-in answers", LastGame.ask(ctx)); app.main.post { app.locker.readGame() }; assertNull(turn(true)); val game = ins.context.packageName
+        fun said(t: String): Int { return app.log.text().lines().count { it.endsWith(t) } }; fun m(): LockModel { return app.locker.session!!.model }; fun card(): String = m().let { if (it.card == null) "no card" else if (it.stillRunning) "still running" else "last played" }
+        fun off() { /* what Roost asks after unlocking is over by then */ Thread.sleep(3500); power(false) }; fun locked() { until("up") { lockFront() && blocked() } }
+        fun back(to: String) { power(true); awake(); hold(); until("back where it was: $to") { app.locker.session == null && front() == to }; until("free") { !blocked() } }
+        fun openGame() { sh("am start -W -n $game/app.hearth.roost.other.FakeGame --es how silent"); until("the game is open") { front() == game } }
+        openOther(); off(); locked(); assertEquals("last played", card()); assertTrue(m().canPlay); back("com.android.settings")
+        val running = said("X is hidden: a game’s app is open"); openGame(); off(); locked(); assertEquals("still running", card()); assertFalse(m().canPlay); assertEquals(running + 1, said("X is hidden: a game’s app is open"))
+        power(true); awake(); hold(KeyEvent.KEYCODE_BUTTON_X); Thread.sleep(500); assertEquals("X does nothing", LockModel.Phase.REST, m().phase); power(false); Thread.sleep(1500); locked(); assertEquals("locked twice, it is still known", "still running", card()); back(game)
+        // a miss that is answered the second time
+        val again = said("asks again"); openOther(); Thread.sleep(3500); missFirst = true; power(false); locked(); until("the card follows") { card() == "last played" && m().canPlay }; assertEquals("com.android.settings", app.locker.session!!.open); assertEquals(again + 1, said("asks again")); back("com.android.settings")
+        // a miss that stays: no card and no X, locked twice, and Roost's own name never counts
+        val none = said("X is hidden: can’t tell which app is open"); Thread.sleep(3500); missFirst = true; missSecond = true; power(false); locked(); until("it says why") { said("X is hidden: can’t tell which app is open") > none }; assertEquals("no card", card()); assertFalse(m().canPlay); missSecond = false
+        power(true); awake(); power(false); Thread.sleep(1500); locked(); assertEquals("no card", card()); assertNull(app.locker.session!!.open); back("com.android.settings"); off(); locked(); assertEquals("asked anew", "last played", card()); assertTrue(m().canPlay); back("com.android.settings")
+        // the second question hangs: locking doesn't wait, and by then Android names Roost, which is no answer
+        Thread.sleep(3500); missFirst = true; hangs = 6000; val t = SystemClock.uptimeMillis(); power(false); until("locked all the same", 5000) { lockFront() && blocked() }; println("LOCKED ${SystemClock.uptimeMillis() - t} ms while the second question hangs"); Thread.sleep(7500); assertEquals("no card", card()); assertNull("never Roost's own name", app.locker.session!!.open); back("com.android.settings")
+        for (l in app.log.text().lines()) for (n in listOf("Lantern", game, "com.android.settings", "FakeGame")) assertFalse("a name in the log: $l", n in l) }
+
+    /** The settings close at once, with B and with Android's back: press and release, from a page over the cards. */
+    @Test fun o_theSettingsClose() { fun back(code: Int, source: Int) { val t = SystemClock.uptimeMillis(); for (a in 0..1) ui.injectInputEvent(KeyEvent(t, SystemClock.uptimeMillis(), a, code, 0, 0, 0, 0, KeyEvent.FLAG_FROM_SYSTEM, source), true); Thread.sleep(700) }
+        for ((code, source) in listOf(KeyEvent.KEYCODE_BUTTON_B to InputDevice.SOURCE_GAMEPAD, KeyEvent.KEYCODE_BACK to InputDevice.SOURCE_KEYBOARD)) { openOther(); app.main.post { app.app.goHome() }; ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); until("Roost's own page") { sh("dumpsys window displays | grep mCurrentFocus=").text.contains("MainActivity") }; Thread.sleep(1500); ins.runOnMainSync { app.app.open(SettingsPage(app.app, 4)) }; Thread.sleep(700)
+            back(code, source); assertTrue("$code: back on the cards", app.app.top is SettingsHome); assertEquals("card:4", app.app.top!!.focus.at); assertEquals(ctx.packageName, front()); back(code, source); until("$code: closed at once") { front() != ctx.packageName }; assertTrue("without a question", app.app.overlays.isEmpty()) } }
 
     @Test fun h_theSettingsOpen() { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); until("Roost's own page") { front() == ctx.packageName }; Thread.sleep(1500); assertEquals(ctx.packageName, front()) }
 }

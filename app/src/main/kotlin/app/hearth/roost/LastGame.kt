@@ -13,8 +13,11 @@ class Game(val id: String, val title: String, val system: String, val lastPlayed
     /** The app that runs it shows the same card on its own screen, and says when: until then Roost's stays over everything. */
     val card: Boolean = false)
 
-/** Why X and "Hold to play" are hidden. */
-enum class NoPlay { SWITCHED_OFF, NO_GAME, NO_WAY, UNKNOWN_APP, GAME_OPEN }
+/**
+ * Why X and "Hold to play" are hidden. The card is only there with [GAME_OPEN], and then says "STILL RUNNING". [words] is for the log, and never names a game or an app: null where
+ * there is nothing to say, because no game is wanted or there is none.
+ */
+enum class NoPlay(val words: String?) { SWITCHED_OFF(null), NO_GAME(null), NO_WAY("Hearth gives no way to start the game"), UNKNOWN_APP("can’t tell which app is open"), GAME_OPEN("a game’s app is open") }
 
 object LastGame {
     val uri: Uri get() = Uri.parse("content://${BuildConfig.HEARTH_PACKAGE}.roost")

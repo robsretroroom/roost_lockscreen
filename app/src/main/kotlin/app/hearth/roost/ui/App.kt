@@ -126,6 +126,10 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
 
     // ---- screens ----
 
+    /** The settings page that was open last, whichever way led there. Only as long as Roost runs. */
+    var lastPage by mutableIntStateOf(0); private set
+    fun opened(page: Int) { lastPage = page; stack.forEach { if (it is SettingsHome) it.focus.at = it.home() } }
+
     fun open(l: Layer) { stack += l; l.settle() }
     fun show(l: Layer) { overlays += l; l.settle() }
     fun close(l: Layer) { overlays.remove(l); if (stack.size > 1) stack.remove(l); top?.settle() }

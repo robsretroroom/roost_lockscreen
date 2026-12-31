@@ -66,11 +66,11 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
                 if (words) FireStatus(Words.clock(now, h24), battery, pal) else if (battery != null) Txt("$battery%", FireType.BODY, pal.sub)
             }) { FireRoosterMark(FireRooster.waking(e), pal, 40.dp, label = "Roost"); Spacer(Modifier.weight(1f)) }
             val clock = @Composable { FireClock(Words.day(now), if (words) Words.time(h, min) else listOf(Words.numbers(h, min, h24)), words, pal, Modifier.alpha(rest).testTag("clock"), app.narrow) }
-            val beside = @Composable { if (m.phase == Phase.COMBINATION) Ask(app, m) else m.game?.let { g ->
+            val beside = @Composable { if (m.phase == Phase.COMBINATION) Ask(app, m) else m.card?.let { g ->
                 FireGameCard(g.title, Words.played(g.lastPlayed, now, h24), g.cover, go > 0.5f, pal, Modifier.testTag("card").onGloballyPositioned { val r = placeOf(it); if (go == 0f || still != null) card = r }.graphicsLayer {
                     // into the middle of the whole screen, without a new layout
                     translationX = (all.width / 2f - card.center.x) * go; translationY = (all.height / 2f - card.center.y) * go
-                    val s = 1f + (FireGameCardSpec.STARTING_SCALE - 1f) * go; scaleX = s; scaleY = s }, a) } }
+                    val s = 1f + (FireGameCardSpec.STARTING_SCALE - 1f) * go; scaleX = s; scaleY = s }, a, stillRunning = m.stillRunning) } }
             if (app.narrow) Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = app.side).padding(bottom = FireSpec.EDGE), Arrangement.spacedBy(FireSpec.GAP, Alignment.Bottom)) { clock(); beside() }
             else Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = app.side).padding(bottom = FireSpec.EDGE), Arrangement.SpaceBetween, Alignment.Bottom) { clock(); beside() }
             Bar(app, m, Modifier.alpha(rest), uptime)

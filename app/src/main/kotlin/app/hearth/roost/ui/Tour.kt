@@ -27,9 +27,9 @@ class Tour(app: App) : Layer(app, "next") {
         2 -> if (app.hasCombination) "Asks for your buttons before it unlocks." else "Off for now. It keeps casual users out."
         3 -> if (app.link.there) "Roost can take over Hearth’s look, its buttons and its volume." else "With Hearth on the device, Roost shows your last game and can take over its look."
         else -> "System shows what Roost may do, and has a log you can copy. If Roost ever fails, it turns itself off and brings Android’s lockscreen back." }
-    override fun exists(id: String) = id == "next" || id == "back" && step > 0 || id == "skip" && step < 4 && (step == 0 || !keys)
+    override fun exists(id: String) = id == "next" || id == "back" && step > 0 || id == "skip" && step < 4 && !keys
     override fun home() = "next"
-    override val hints get() = listOfNotNull(Hint(Btn.A, if (step < 4) "Next" else "Finish"), if (step > 0) Hint(Btn.B, "Back") else null, Hint(Btn.START, "Skip tour"))
+    override val hints get() = listOfNotNull(Hint(Btn.A, if (step < 4) "Next" else "Finish"), if (step > 0) Hint(Btn.B, "Back") else null, if (step < 4) Hint(Btn.START, "Skip tour") else null)
     private fun end() { app.close(this); app.screen?.let { it.focus.at = it.home() } }
     override fun press(id: String) { when (id) { "back" -> { app.sounds.back(); step-- }; "skip" -> end(); else -> if (step < 4) step++ else end() }; focus.at = "next" }
     override fun back(): Boolean { if (step > 0) { step--; focus.at = "next" } else end(); return true }
@@ -46,7 +46,7 @@ class Tour(app: App) : Layer(app, "next") {
         FireTourVeil(pal, l.map { it.first }, holes, l.map { it.second })
         val around = if (holes.isEmpty()) null else Rect(holes.minOf { it.left }, holes.minOf { it.top }, holes.maxOf { it.right }, holes.maxOf { it.bottom })
         Layout({ FireTourCard(names[step], text(step), step, 5, pal, Modifier.widthIn(max = FireTourSpec.CARD_WIDTH)) {
-            if (step > 0) Pill(this@Tour, "back", "Back"); if (exists("skip")) Pill(this@Tour, "skip", "Skip tour"); Spacer(Modifier.weight(1f)); Pill(this@Tour, "next", if (step < 4) "Next" else "Finish", style = FireButtonStyle.Accent) } }, Modifier.fillMaxSize()) { ms, c ->
+            if (step > 0) Pill(this@Tour, "back", "Back", style = FireButtonStyle.Quiet); if (exists("skip")) Pill(this@Tour, "skip", "Skip tour", style = FireButtonStyle.Quiet); Spacer(Modifier.weight(1f)); Pill(this@Tour, "next", if (step < 4) "Next" else "Finish", style = FireButtonStyle.Accent) } }, Modifier.fillMaxSize()) { ms, c ->
             val edge = 12.dp.roundToPx(); val low = c.maxHeight - (if (app.showsHints) FireSpec.BAR.roundToPx() else 0) - edge
             val p = ms.first().measure(androidx.compose.ui.unit.Constraints(maxWidth = c.maxWidth - 2 * edge, maxHeight = low - edge)); val w = p.width; val h = p.height
             layout(c.maxWidth, c.maxHeight) { val a = around; var x = (c.maxWidth - w) / 2; var y = (low - h) / 2

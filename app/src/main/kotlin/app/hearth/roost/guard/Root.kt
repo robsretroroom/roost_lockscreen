@@ -64,6 +64,9 @@ class Root(private val shell: Shell) {
     /** The same with the number of its task, by which exactly that window comes back. */
     fun openTask(): Open? = shell.run(OPEN_APP, 4)?.takeIf { it.code == 0 }?.text?.let(::task)
 
+    /** The same, but never Roost's own lockscreen: that says nothing about what was open before it. */
+    fun openBefore(): Open? = shell.run(OPEN_APP, 4)?.takeIf { it.code == 0 }?.text?.takeIf { !isLock(it) }?.let(::task)
+
     /** Where the buttons go. [Focus.LOCK] and [Focus.NOWHERE] are wrong once the lockscreen is gone. */
     fun focus(): Focus? = shell.run(OPEN_APP, 4)?.takeIf { it.code == 0 }?.text?.let(::where)
     enum class Focus { LOCK, NOWHERE, APP }
@@ -99,9 +102,13 @@ class Root(private val shell: Shell) {
         private val DIR = Regex("/[A-Za-z0-9._/-]{1,180}")
         private val PKG = Regex("u\\d+ ([A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+)/")
         fun where(dump: String): Focus { val l = dump.lines().filter { "mCurrentFocus=" in it }; return if (l.any { "LockActivity" in it }) Focus.LOCK else if (l.none { "Window{" in it }) Focus.NOWHERE else Focus.APP }
+        private val LOCK = Regex("app\\.hearth\\.roost(\\.debug)?/(app\\.hearth\\.roost)?\\.LockActivity\\b")
+        /** Whether the app that counts in [focused] is Roost's lockscreen. */
+        fun isLock(dump: String): Boolean = named(dump).lastOrNull { PKG.containsMatchIn(it) }?.let(LOCK::containsMatchIn) == true
         private val TASK = Regex(" t(\\d+)\\b")
         fun task(dump: String): Open? { val app = focused(dump) ?: return null; return Open(app, dump.lines().lastOrNull { "mFocusedApp=" in it && " $app/" in it }?.let { TASK.find(it) }?.groupValues?.get(1)?.toIntOrNull()) }
+        private fun named(dump: String): List<String> { val l = dump.lines(); return l.filter { "mFocusedApp=" in it }.ifEmpty { l.filter { "mCurrentFocus=" in it } } }
         /** The app in "mFocusedApp=ActivityRecord{… u0 org.example/.Main t12}". With several screens the last one with an app counts. */
-        fun focused(dump: String): String? { val l = dump.lines(); return (l.filter { "mFocusedApp=" in it }.ifEmpty { l.filter { "mCurrentFocus=" in it } }).mapNotNull { PKG.find(it)?.groupValues?.get(1) }.lastOrNull() }
+        fun focused(dump: String): String? = named(dump).mapNotNull { PKG.find(it)?.groupValues?.get(1) }.lastOrNull()
     }
 }

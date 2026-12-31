@@ -34,11 +34,19 @@ interface LockWorld {
 }
 
 /**
- * The lockscreen, without its picture: what is held, how far, and what happens then. Everything here is on the main thread. [canPlay] is false
- * when X must not start anything, see [LastGame.why].
+ * The lockscreen, without its picture: what is held, how far, and what happens then. Everything here is on the main thread. [no]: why X must not
+ * start anything, see [LastGame.why].
  */
 @Stable
-class LockModel(private val world: LockWorld, private val combination: Combination, val game: Game?, val glow: Bitmap?, val canPlay: Boolean, wrong: Int = 0, left: Long = FORGOTTEN_MS) {
+class LockModel(private val world: LockWorld, private val combination: Combination, val game: Game?, val glow: Bitmap?, no: NoPlay?, wrong: Int = 0, left: Long = FORGOTTEN_MS) {
+    private var no by mutableStateOf(no)
+    /** Which app is open was only known a moment later: the card and X follow. */
+    fun follows(no: NoPlay?) { this.no = no }
+    val canPlay get() = game != null && no == null
+    /** A game's app is still open: the card says so. */
+    val stillRunning get() = no == NoPlay.GAME_OPEN
+    /** The game on the card. There is none while nobody can say what is open, or when Hearth gives no way to start it. */
+    val card: Game? get() = game?.takeIf { no == null || stillRunning }
     enum class Phase { REST, COMBINATION, STARTING, DONE }
     var phase by mutableStateOf(Phase.REST); private set
     /** Which button is being held, or was the last one, by what it does: A, X or B. */

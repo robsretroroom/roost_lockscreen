@@ -32,6 +32,11 @@ class RoostApp : Application() {
     /** The sound when the power button turns the screen off. */
     val offSound by lazy { OffSound(Root { c, t -> (asked ?: given ?: aside).run(c, t) }, asker, { guard.state.on && app.s.sounds }, android.os.SystemClock::elapsedRealtime, log::add) { main.post { (heard ?: app.sounds::back)() } } }
 
+    /** And one for the second question which app is open: neither locking nor the sound waits for it. */
+    private val again = Su { opens() }
+    private val finder = Executors.newSingleThreadExecutor { Thread(it, "RoostFinds").apply { isDaemon = true } }
+    val which by lazy { WhichApp(guard.root, Root { c, t -> (given ?: again).run(c, t) }, finder, packageName, log::add) { main.post(it) } }
+
     override fun onCreate() {
         super.onCreate(); val dir = File(filesDir, "guard")
         log = Log(File(filesDir, "log.txt")); device = AndroidDevice(this); val root = Root { c, t -> shell.run(c, t) }

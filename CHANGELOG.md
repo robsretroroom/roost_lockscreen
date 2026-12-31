@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0-rc8
+**Firelight:** the lockscreen says when a game is still running, and the settings open where you left them.
+
+- When a game was open as the screen went off, its card says "STILL RUNNING". Holding the confirm button goes back to it.
+- Fixed: the last game could stay on the lockscreen without a way to start it. Roost now asks Android a second time which app was open, and shows the card only when it knows.
+- The log says why the last game can't be started, without naming a game or an app.
+- The settings open on the card of the page that was open last. L1 and R1 open that page too.
+- Every theme has a second line that says what it looks like. "About this setting" is narrower, so the settings have more room.
+- The tour has either the hint or the button for skipping it, never both. Start ends it on every card.
+- In the hint "L1/R1", each button can be tapped by itself.
+- Buttons beside the main one are quieter in every window.
+
+For developers: this version uses kit 42, https://github.com/robsretroroom/firelight_kit/tree/cbb11ad
+
 ## 0.3.0-rc7
 **Firelight:** the last small differences between the apps are gone.
 

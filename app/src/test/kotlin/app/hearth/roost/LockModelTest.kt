@@ -19,7 +19,7 @@ import java.nio.file.Files
 class LockModelTest {
     private val dir = Files.createTempDirectory("roost").toFile(); private val c = Combination(File(dir, "c.json")); private val w = PlayLock(c); private val mine = listOf(UP, EAST, L2, SOUTH)
     private fun game() = Game("1", "A game", "snes", 1, null, null, listOf("com.retroarch"), null)
-    private fun make(play: Boolean = true, wrong: Int = 0, left: Long = LockModel.FORGOTTEN_MS) = LockModel(w, c, game(), null, play, wrong, left).also { w.time += 1000 }
+    private fun make(play: Boolean = true, wrong: Int = 0, left: Long = LockModel.FORGOTTEN_MS) = LockModel(w, c, game(), null, if (play) null else NoPlay.GAME_OPEN, wrong, left).also { w.time += 1000 }
     private val roles = mapOf(SOUTH to Btn.A, EAST to Btn.B, WEST to Btn.X, NORTH to Btn.Y)
     private fun LockModel.down(p: Place, r: Btn? = roles[p], at: Long = w.time) = press(p, r, at)
     private fun LockModel.go(ms: Int) = repeat(ms / 10) { w.time += 10; step(10) }

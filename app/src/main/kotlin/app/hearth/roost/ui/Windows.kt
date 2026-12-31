@@ -41,7 +41,7 @@ open class Question(app: App, private val title: String, private val text: Strin
         // too many for one row on a narrow screen: the row wraps
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            acts.forEachIndexed { i, a -> Pill(this@Question, "b:$i", a.word, style = if (a.danger) FireButtonStyle.Danger else if (a.main) FireButtonStyle.Accent else FireButtonStyle.Glass) }
+            acts.forEachIndexed { i, a -> Pill(this@Question, "b:$i", a.word, style = if (a.danger) FireButtonStyle.Danger else if (a.main) FireButtonStyle.Accent else FireButtonStyle.Quiet) }
         }
     }
 }

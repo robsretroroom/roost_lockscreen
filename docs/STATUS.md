@@ -4,12 +4,7 @@ Newest test version: **0.3.0-rc7**, [release](https://github.com/robsretroroom/r
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-**The last game shows, but no X hint and no way to start it** (Paul, 31 December 2026, rc not named). `LastGame.why` hides X while the card stays. Hearth always hands over a way to start, so two reasons are left:
-- *A game's app was open* when the screen went off (any emulator Hearth uses, also when only its menu was open). That is on purpose, so nothing unsaved gets lost, but nothing on the screen says so. Paul's
-  wish: the card says STILL RUNNING, like STARTING. The card is the kit's, so the guide chat has to add it. Roost only knows that a game's app is open, not whether this very game runs in it.
-- *Roost couldn't tell which app was open* (the log says "Can't tell which app is open"). `Locker.lock` asks once, and as long as Roost isn't unlocked every later lock keeps that miss: X stays away. To fix: ask
-  again after a miss, and at the next time the screen goes off while the answer is still missing. Not while Roost itself is in front, because then Android would name Roost.
-- Either way the log has to say why X is hidden, without a name of a game or an app. Tests: both reasons, a miss that is answered the second time, locked twice after a miss.
+- **The tour's last card covers what it speaks of** on 4:3, square and very small screens: "System" stands under it (seen while building rc8, older than that). Paul hasn't said anything about it yet.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -21,6 +16,7 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
   later that their card is there.
 - From rc5: the sound when the power button turns the screen off. Is it heard in full before the G2 sleeps, also over a game? Does it stay silent when the screen goes off by itself? The log (Settings, System)
   says each time what the G2 named as the reason.
+- From rc8: the last game. With a game open: "STILL RUNNING", and holding A goes back to it. From Hearth: the card with X, every time. If the card is missing, copy the log: it says why.
 - From rc7: a button combination set inside the setup. Its hints stand where the setup's buttons were; those come back when the window closes.
 - From rc6: the setup again (Settings, System, "Run the setup again"), by touch and with the controller: the large buttons, and the key in "Back".
 - If the G2 keeps Home from the service: Home flashes nothing, Roost comes back to the front, and after unlocking the open app returns. LSPosed would be the next way (it is installed).
@@ -30,7 +26,7 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - The rooster won over many other logos, among them a night owl. It sits small at the top left. While a game starts, its card is on the screen, not the logo.
 - Home and the recent apps do nothing while locked, **with or without** a combination, and there is no setting for it (until rc2 Home was a way out).
 - With a combination a game that didn't open asks for it again: that is "the sheet stays the lockscreen's" from his start message for rc4.
-- The settings card says "Combination", its page "Button combination". Match Hearth takes over the blur too. Icon `#1D60BC` (before: night blue `#24466B`).
+- Match Hearth takes over the blur too. Icon `#1D60BC` (before: night blue `#24466B`).
 - "Force stop" twice within five minutes stays a way out: the helper that starts Roost again gives up then and brings Android's lockscreen back.
 - "Try it now" blocks nothing and Home leaves it: it is only a trial, so there should be an easy way out.
 - The full versions of 0.3.0 come out in this order: Ember, Wildfire and Woodpile, then Cauldron and Skewer, then Hearth, and **Roost last**. Each one only when Paul says so.
@@ -53,6 +49,9 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - **The sound of the power button** (`OffSound.kt`) asks `dumpsys power` on a thread and in a root session of its own, so Magisk may report Roost twice after a start. An answer later than 1.5 seconds
   stays silent. `input keyevent KEYCODE_SLEEP` is not the power button, `KEYCODE_POWER` is. The emulator only goes off by itself with `stay_on_while_plugged_in` at 0.
 - The tests run in Claude's own workspace too (SDK 36, Gradle 8.11.1): about two minutes. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
+- **Which app was open** (`WhichApp.kt`): one question before the lockscreen comes, and after a miss a second one beside everything that locks, in a third root session. Only a known app is kept while Roost
+  stays locked. Roost's lockscreen is never an answer; its settings are one like any other app, but only the first time. No answer: no card and no X, and the log says why.
+- Roost's texts don't follow Android's font size (guide). `FitTest.largeLettersChangeNothing` compares the pictures point for point, so there is no second set of them.
 - There is no Android here to run: only GitHub's emulator (320 × 640, slow, two to four times slower when many jobs run). Full check about 25 minutes, almost all of it the lockout test.
 - The real Home button exists there only through `uinput`. `UiAutomation` turns accessibility services off unless it gets `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`.
 - A force stop takes Roost's service out of Android's accessibility list and stops `BOOT_COMPLETED`: `Guard.settle()` puts everything back. The G2 force-stops an app when its card is closed.

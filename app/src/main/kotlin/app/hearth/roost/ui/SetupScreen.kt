@@ -71,7 +71,7 @@ class SetupScreen(app: App) : Layer(app, "") {
     }
 
     private val missing: String get() { val g = app.grants; val l = listOfNotNull(if (g.root != true) "root access" else null, if (!g.overlay) "“Display over other apps”" else null); return if (l.isEmpty()) "" else l.joinToString(" and ") }
-    private fun title() = when (step) { Step.WELCOME -> "Welcome to Roost"; Step.ACCESS -> "Let Roost do its work"; Step.LOCK -> "Your lockscreen"; Step.READY -> if (worked) "Roost is awake" else if (app.grants.ready) "See if it opens" else "Almost there" }
+    private fun title() = when (step) { Step.WELCOME -> "Welcome to Roost"; Step.ACCESS -> "Let Roost do its work"; Step.LOCK -> "Your lockscreen"; Step.READY -> if (worked) "Roost is awake" else if (app.grants.ready) "See if it opens" else "Almost ready" }
     private fun text(): String = when (step) {
         Step.WELCOME -> "A calm lockscreen for your handheld." + if (app.link.there) " Hearth is here too, so Roost can follow it." else ""
         Step.ACCESS -> "Roost needs root and has to show over other apps, so it is there each time your device wakes."

@@ -15,11 +15,11 @@ import org.robolectric.annotation.Config
 class ShotsLockTest : Shots() {
     private val mine = listOf(Place.UP, Place.EAST, Place.L2, Place.SOUTH, Place.R1)
     private val w by lazy { PlayLock(keeper.combination) }; private var m: LockModel? = null
-    private fun lock(name: String, theme: String = "Dark", s: (Settings) -> Settings = { it }, g: Game? = game(), play: Boolean = true, wrong: Int = 0, left: Long = LockModel.FORGOTTEN_MS, still: Float? = null, before: (LockModel) -> Unit = {}) {
-        make { s(it.copy(theme = theme)) }; val x = LockModel(w, keeper.combination, g, g?.art?.let { fireGlow(it, app.pal.isDark) }, play, wrong, left); m = x; w.time += 1000; before(x); show { LockScreen(app, x, { w.time }, still) }; shot(name) }
+    private fun lock(name: String, theme: String = "Dark", s: (Settings) -> Settings = { it }, g: Game? = game(), no: NoPlay? = null, wrong: Int = 0, left: Long = LockModel.FORGOTTEN_MS, still: Float? = null, before: (LockModel) -> Unit = {}) {
+        make { s(it.copy(theme = theme)) }; val x = LockModel(w, keeper.combination, g, g?.art?.let { fireGlow(it, app.pal.isDark) }, no, wrong, left); m = x; w.time += 1000; before(x); show { LockScreen(app, x, { w.time }, still) }; shot(name) }
     private fun half(b: Btn): (LockModel) -> Unit = { x -> x.press("b", b, w.time); repeat(54) { x.step(10) }; x.release("b") }
     /** Held half way, and standing still for the picture. */
-    private fun held(name: String, theme: String, b: Btn) { rule.mainClock.autoAdvance = false; make { it.copy(theme = theme) }; val g = game(); val x = LockModel(w, keeper.combination, g, fireGlow(art, app.pal.isDark), true); w.time += 1000; half(b)(x); rule.setContent { androidx.compose.runtime.CompositionLocalProvider(LocalClock provides ("21:47" to 82), LocalNow provides NOW) { LockScreen(app, x, { w.time }) } }; org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.onRoot().captureRoboImage("build/screens/$name.png") }
+    private fun held(name: String, theme: String, b: Btn) { rule.mainClock.autoAdvance = false; make { it.copy(theme = theme) }; val g = game(); val x = LockModel(w, keeper.combination, g, fireGlow(art, app.pal.isDark), null); w.time += 1000; half(b)(x); rule.setContent { androidx.compose.runtime.CompositionLocalProvider(LocalClock provides ("21:47" to 82), LocalNow provides NOW) { LockScreen(app, x, { w.time }) } }; org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.onRoot().captureRoboImage("build/screens/$name.png") }
     private fun ask(x: LockModel, n: Int) { x.press(Place.SOUTH, Btn.A, w.time); repeat(95) { x.step(10) }; x.release(Place.SOUTH); mine.take(n).forEach { p -> w.time += 10; x.press(p, if (p == Place.EAST) Btn.B else null, w.time); x.release(p) } }
 
     @Test fun wordsDark() = lock("lock_words")
@@ -29,10 +29,19 @@ class ShotsLockTest : Shots() {
     @Test fun numbersDark() = lock("lock_numbers", s = { it.copy(words = false) })
     @Test fun numbersAmoled() = lock("lock_numbers_amoled", "AMOLED", { it.copy(words = false) })
     @Test fun numbersLight() = lock("lock_numbers_light", "Light", { it.copy(words = false) })
-    @Test fun withoutTheCard() = lock("lock_nogame", g = null, play = false)
-    @Test fun withoutTheCardLight() = lock("lock_nogame_light", "Light", { it.copy(words = false) }, null, false)
+    @Test fun withoutTheCard() = lock("lock_nogame", g = null, no = NoPlay.NO_GAME)
+    @Test fun withoutTheCardLight() = lock("lock_nogame_light", "Light", { it.copy(words = false) }, null, NoPlay.NO_GAME)
     @Test fun missingCover() = lock("lock_nocover", g = game(cover = false))
-    @Test fun aGameIsOpen() = lock("lock_gameopen", play = false)
+    /** "STILL RUNNING", without the line of when it was played, and without X. */
+    @Test fun aGameIsOpen() = lock("lock_gameopen", no = NoPlay.GAME_OPEN)
+    @Test fun aGameIsOpenAmoled() = lock("lock_gameopen_amoled", "AMOLED", no = NoPlay.GAME_OPEN)
+    @Test fun aGameIsOpenLight() = lock("lock_gameopen_light", "Light", no = NoPlay.GAME_OPEN)
+    @Test @Config(qualifiers = SQUARE) fun aGameIsOpenSquare() = lock("lock_gameopen_43", no = NoPlay.GAME_OPEN)
+    @Test @Config(qualifiers = PHONE) fun aGameIsOpenPhone() = lock("lock_gameopen_phone", no = NoPlay.GAME_OPEN)
+    /** Nobody can say what is open, or Hearth gives no way to start: exactly the lockscreen without a game. When the answer comes, exactly the usual one. */
+    @Test fun nothingKnownIsNoCard() { make(); val x = LockModel(w, keeper.combination, game(), fireGlow(art, true), NoPlay.UNKNOWN_APP); val bare = LockModel(w, keeper.combination, null, null, NoPlay.NO_GAME); val usual = LockModel(w, keeper.combination, game(), fireGlow(art, true), null); var now by androidx.compose.runtime.mutableStateOf(bare); show { androidx.compose.runtime.key(now) { LockScreen(app, now, { w.time }) } }
+        fun px(): IntArray { settle(400); val f = java.io.File(dir, "k.png"); rule.onRoot().captureRoboImage(f); val b = android.graphics.BitmapFactory.decodeFile(f.path); return IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) } }
+        val a = px(); rule.runOnUiThread { now = x }; org.junit.Assert.assertArrayEquals("no card, no X", a, px()); rule.runOnUiThread { x.follows(NoPlay.NO_WAY) }; org.junit.Assert.assertArrayEquals(a, px()); rule.runOnUiThread { x.follows(null) }; val b = px(); org.junit.Assert.assertFalse(a.contentEquals(b)); rule.runOnUiThread { now = usual }; org.junit.Assert.assertArrayEquals("the card follows the answer", b, px()) }
     @Test @Config(qualifiers = SQUARE) fun onASquareScreen() = lock("lock_43")
     @Test @Config(qualifiers = PHONE) fun onAPhone() = lock("lock_phone")
     @Test fun halfHeldA() = held("lock_hold_a", "Dark", Btn.A)
@@ -48,7 +57,7 @@ class ShotsLockTest : Shots() {
     /** Neither artwork nor cover, and a picture of one's own: it has given way to the plain warm room. */
     @Test fun startingPlain() { own(); lock("lock_starting_plain", s = { it.copy(animations = false, wallpaper = "wallpaper-1.jpg") }, g = bare(false), still = 1f, before = ::start) }
     /** The last picture of the glide and the kit's own Starting card, which Cauldron and Skewer go on with, are the same: nothing jumps. */
-    private fun arrives(g: Game) { own(); make { it.copy(animations = false, wallpaper = "wallpaper-1.jpg") }; val glow = (g.art ?: g.cover)?.let { fireGlow(it, true) }; val x = LockModel(w, keeper.combination, g, glow, true); w.time += 1000; start(x); var step by androidx.compose.runtime.mutableStateOf(0)
+    private fun arrives(g: Game) { own(); make { it.copy(animations = false, wallpaper = "wallpaper-1.jpg") }; val glow = (g.art ?: g.cover)?.let { fireGlow(it, true) }; val x = LockModel(w, keeper.combination, g, glow, null); w.time += 1000; start(x); var step by androidx.compose.runtime.mutableStateOf(0)
         show { when (step) { 0 -> LockScreen(app, x, { w.time }, 0.9999f); 1 -> LockScreen(app, x, { w.time }, 1f); else -> Units(app) { FireStartingCard(g.title, g.cover, glow, app.pal, animate = false) } } }
         val l = (0..2).map { i -> rule.runOnUiThread { step = i }; settle(); val f = java.io.File(dir, "step$i.png"); rule.onRoot().captureRoboImage(f); android.graphics.BitmapFactory.decodeFile(f.path) }
         fun far(a: android.graphics.Bitmap, b: android.graphics.Bitmap): Int { var n = 0; for (y in 0 until a.height step 2) for (i in 0 until a.width step 2) { val p = a.getPixel(i, y); val q = b.getPixel(i, y); if ((0..16 step 8).any { kotlin.math.abs((p shr it and 255) - (q shr it and 255)) > 24 }) n++ }; return n }

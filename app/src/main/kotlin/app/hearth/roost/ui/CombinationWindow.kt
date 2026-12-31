@@ -76,7 +76,7 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
                     Txt(next, FireType.BODY, if (note != null || step != Step.OLD && n >= Combination.SHORTEST) app.pal.text else app.pal.sub)
                 }
             }) {
-            FireButton("Cancel", app.pal, false, Modifier.tapOnly(app) { back() }, animate = app.animate)
+            FireButton("Cancel", app.pal, false, Modifier.tapOnly(app) { back() }, FireButtonStyle.Quiet, animate = app.animate)
             if (step != Step.OLD) FireButton(if (step == Step.AGAIN) "Save" else "Confirm", app.pal, false, Modifier.tapOnly(app) { finish() }, FireButtonStyle.Accent, animate = app.animate)
         }
     }

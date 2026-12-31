@@ -28,8 +28,8 @@ import java.lang.ref.WeakReference
  */
 class Locker(private val app: RoostApp) : Keeper {
     /** One time the lockscreen is up, from the screen going off to unlocking. */
-    inner class Session(val trial: Boolean, val from: Open?, val unlocked: () -> Unit) {
-        val open get() = from?.app
+    inner class Session(val trial: Boolean, val from: WhichApp.Seen, val unlocked: () -> Unit) {
+        val open get() = from.open?.app
         /** Something else came to the front meanwhile. */
         var passed = false
         /** A game was started and its app is on the way: the picture stays over everything until that app shows the same card. */
@@ -59,12 +59,12 @@ class Locker(private val app: RoostApp) : Keeper {
     private fun lock() {
         awake.acquire(15_000)
         val s = session
-        // still locked from before: begin again, with the same game behind it
+        // still locked from before: begin again, with the same app behind it. What was known stays; Android could only name Roost now
         if (s != null && !s.trial && !s.over && !s.waiting) { begin(false, s.from, {}); s.activity?.shows(); return }
         s?.let { end(it) }
         app.worker.execute {
             if (!app.guard.beforeLock()) return@execute
-            val open = app.guard.root.openTask(); if (open == null) app.log.add("Can’t tell which app is open")
+            val open = app.which.ask(::follow)
             // the sheet takes every touch: it only comes once the watcher is there, which ends a Roost that hangs
             if (app.guard.blocker.block()) app.main.post { if (app.guard.blocker.blocked) cover() }
             app.main.post { begin(false, open, {}); up() }
@@ -77,13 +77,17 @@ class Locker(private val app: RoostApp) : Keeper {
         session?.takeIf { !it.trial && !it.over }?.let { check(it) }
     }
 
-    private fun begin(trial: Boolean, from: Open?, unlocked: () -> Unit) {
+    private fun begin(trial: Boolean, from: WhichApp.Seen, unlocked: () -> Unit) {
         silent(); val old = session; val s = Session(trial, from, unlocked); old?.let { s.passed = it.passed; s.activity = it.activity; s.drawn = it.drawn; it.over = true }
         val st = app.app.s; val g = game.takeIf { st.lastGame }
-        s.model = LockModel(world(s), app.combination, g, g?.let(::glow), LastGame.why(g, s.open, st.lastGame) == null, st.wrong, st.forgottenLeft); session = s
+        s.model = LockModel(world(s), app.combination, g, g?.let(::glow), LastGame.why(g, s.open, st.lastGame), st.wrong, st.forgottenLeft); session = s
         if (s.firm) app.worker.execute { if (!s.over) { app.guard.blocker.block(); app.main.post { if (session === s && !s.over) { HomeKeyService.hold(true); beat(s); hang(s) } else if (session?.firm != true) free() } } }
-        app.log.add(if (trial) "Trying the lockscreen" else "Locked")
+        app.log.add(if (trial) "Trying the lockscreen" else "Locked"); why(s)
     }
+    /** Why X is hidden, in the log. While the second answer is on its way there is nothing to say yet. */
+    private fun why(s: Session) { if (!s.from.asking) LastGame.why(s.model.game, s.open, app.app.s.lastGame)?.words?.let { app.log.add("X is hidden: $it") } }
+    /** Which app was open came a moment later: the card and X follow. When the lockscreen isn't there yet, it begins with the answer. */
+    private fun follow(from: WhichApp.Seen) { val s = session?.takeIf { it.from === from && !it.over } ?: return; if (from.open != null) app.log.add("Now it is known which app is open"); s.model.follows(LastGame.why(s.model.game, s.open, app.app.s.lastGame)); why(s) }
     private fun intent() = Intent(app, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
     private fun up() {
         val s = session ?: return
@@ -214,14 +218,14 @@ class Locker(private val app: RoostApp) : Keeper {
     fun controllers(): String { val l = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.filter { it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD || it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }; return if (l.isEmpty()) "Android sees no controller" else "Controllers: " + l.joinToString { it.name } }
 
     /** After a start Magisk may take a while: root is asked for beforehand, so the first time the screen goes off nothing waits for it. */
-    fun warm(turn: Int = 1) { app.worker.execute { if (app.guard.root.check()) { if (turn > 1) app.log.add("Root answered at try $turn"); app.guard.settle(); app.offSound.warm() } else if (turn < 30 && app.guard.state.on) app.main.postDelayed({ warm(turn + 1) }, 3000) else app.log.add("Root doesn’t answer") } }
+    fun warm(turn: Int = 1) { app.worker.execute { if (app.guard.root.check()) { if (turn > 1) app.log.add("Root answered at try $turn"); app.guard.settle(); app.offSound.warm(); app.which.warm() } else if (turn < 30 && app.guard.state.on) app.main.postDelayed({ warm(turn + 1) }, 3000) else app.log.add("Root doesn’t answer") } }
 
 
     private fun world(s: Session) = object : LockWorld {
         override fun uptime() = SystemClock.uptimeMillis()
         override fun check(entered: List<Place>, answer: (Boolean) -> Unit) { app.app.work({ app.combination.right(entered) }, answer) }
         override fun unlocked() { if (s.firm) free(); app.log.add("Unlocked"); s.unlocked() }
-        override fun leave() { if (s.passed && !s.trial) front(s.from); end(s); if (!s.trial) backTo(s.from) }
+        override fun leave() { if (s.passed && !s.trial) front(s.from.open); end(s); if (!s.trial) backTo(s.from.open) }
         override fun play(game: Game): Boolean = runCatching {
             val o = ActivityOptions.makeBasic(); if (Build.VERSION.SDK_INT >= 34) o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
             s.shown = false; s.askedAt = SystemClock.uptimeMillis(); if (game.card) listen(s)
@@ -254,10 +258,10 @@ class Locker(private val app: RoostApp) : Keeper {
     override val state get() = app.guard.state
     override var changed: () -> Unit = {}
     fun guardChanged() { changed(); if (!app.guard.state.on) session?.takeIf { !it.trial }?.let { end(it) } }
-    override fun on(then: (Refusal?) -> Unit) = app.worker.execute { val no = app.guard.turnOn(); if (no == null) app.offSound.warm(); app.main.post { then(no) } }
+    override fun on(then: (Refusal?) -> Unit) = app.worker.execute { val no = app.guard.turnOn(); if (no == null) { app.offSound.warm(); app.which.warm() }; app.main.post { then(no) } }
     override fun off(then: () -> Unit) = app.worker.execute { app.guard.turnOff(Off.USER); app.main.post { then() } }
     override fun root(ask: Boolean, then: (Boolean) -> Unit) = app.worker.execute { val r = app.guard.root.check(ask); if (r) app.guard.atStart(); app.main.post { then(r) } }
-    override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, Open(app.packageName, null), unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }
+    override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, WhichApp.Seen(Open(app.packageName, null)), unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }
     override fun log() = app.log.text() + "\nNow: " + controllers() + (if (state.on) ". Roost is on" else ". Roost is off")
     companion object { const val DRAWN_MS = 5000L; const val SETTLE_MS = 250L; const val SHEET_MS = 1500L; const val WAKING_MS = 3000L; const val STAYS_MS = 4000L
         /** Between two looks while a game opens; the longest the card may take to the middle on a busy device; and how long the lockscreen has to be back. */
