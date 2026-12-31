@@ -1,45 +1,6 @@
 # Where Roost stands
 
-## Handover (31 December 2026, 14:55 in Vienna; delete this section when 0.3.0-rc8 is out)
-**0.3.0-rc8 (versionCode 8, kit 42 `cbb11ad`) is built and pushed to `firelight-kit`, but not released.** There is no branch `release-0.3.0-rc8`, and nothing was being published. The code to release is commit
-**`a1e72a0`**; after it only this file changed.
-
-**Done:** every point of Paul's message for kit 42.
-- *Last game:* `WhichApp.kt` (new), `Locker.kt`, `LockModel.kt`, `LastGame.kt`, `RoostApp.kt`, `guard/Root.kt` (`openBefore`, `isLock`), `ui/LockScreen.kt`.
-- *Settings:* `ui/App.kt` (`lastPage`, kept only while Roost's process runs), `ui/SettingsScreens.kt` (page "Combination", second lines of the themes, panel 244 wide, three new texts).
-- *Setup, tour, windows, kit:* `ui/SetupScreen.kt`, `ui/Tour.kt`, `ui/Windows.kt`, `ui/CrashScreen.kt`, `ui/CombinationWindow.kt`, `ui/Common.kt` (`onFirst`), `ui/Updates.kt` (own code for drawn lines is gone).
-- *Were like that already, for the report:* the words of "Confirm button" before and after, without an ember and without a value; ember and coal in the question for the letter; the combination's window in the
-  setup; Start ends the tour on every card; the settings close at once; back on the row that was left.
-
-**Half done:** two test runs were still going at the handover, results not known.
-- The full check of `a1e72a0` on `firelight-kit`: run 52976184213.
-- `DeviceTest` eight times side by side on the old branch `check-rc5`: run 52976217048. It is there because in `n_theLastGame` the second question races against the lockscreen. It checks nothing else, and its
-  commit `feb4f94` has a changed workflow: never merge it.
-
-**Passed:** the lockout test, run first (52970967220, read in the log: "all passed", each case free within five seconds); `DeviceTest` 15 of 15 and the restart test (52974692818); 315 unit tests here; the pictures.
-Every changed screen was compared with rc7 in seven shapes, with a controller and by touch: nothing cut off, nothing scrolls that didn't, the focus always shows. **Failed:** nothing that is still open.
-
-**Expected pictures** (already copied to `docs/firelight-pictures`, so the comparison has to say 0 changed): 48 changed, 20 new against rc7. Lockscreen: only `lock_gameopen*`. `settings_*` (panel 244, themes, name
-"Combination", version), `setup4_missing` ("Almost ready"), `tour*` (hint or button, quiet buttons), `setup_window*`, `setup_combination*`, `window_*` and `camera_window` (quiet buttons, version). New: `lock_gameopen_*`,
-`setup1_confirm*`, `window_learn*`, `window_letter*`, `tour1_phone*`, `tour2_phone_pad`, `settings_combination_small`.
-
-**Left:**
-1. Read both runs. If `n_theLastGame` failed even once, that is a fault until its cause is known. If the lockout test failed: Paul said to stop at once and tell him.
-2. All passed: push exactly `a1e72a0` to `release-0.3.0-rc8`. Not a commit with `[skip ci]`, or nothing runs. The workflow tests again and publishes the pre-release. Check the file, its checksum and its signature.
-3. Bring this file up to date: newest version at the top, this section out.
-4. Report in ten lines at most: version, tests, changed pictures and why, what was done already, what only Paul can try. Show him `docs/firelight-pictures/settings_combination_small.png`; he asked for it.
-
-**Paul's decisions that stood nowhere yet:**
-- 31 December: his "start" for rc8 counts for the release too: as a pre-release, once every test ran and passed (read the log) and only the expected pictures changed. Report to him first if backups, restoring, saves,
-  or deleting and moving files change, or if data could get lost.
-- The three new texts of "About this setting" (`home`, `none`, `root`) are his word for word; all the others stay as they were. The panel is 244 wide: not wider, and no smaller letters.
-- Large letters: a test that Android's font size changes nothing is enough, no second set of pictures.
-- The last game: a miss is asked again at once, and locking never waits for it. No answer or no way to start: no card and no X. "Try it now" keeps the card with X. The log never names a game or an app.
-- "Combination" is the name of the page and its tab; the window, the setup and the tour keep their words. No new saved setting for any of this.
-- Where his message and the guide differ, or something contradicts an earlier decision: stop and ask him. No old check is loosened.
-- `check-rc5` can be deleted by Paul once run 52976217048 has been read; Claude can't delete branches.
-
-Newest test version: **0.3.0-rc7**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc7), its commit is the head of the branch `release-0.3.0-rc7`, **kit 41** (`d5612c8`).
+Newest test version: **0.3.0-rc8**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc8), its commit is the head of the branch `release-0.3.0-rc8`, **kit 42** (`cbb11ad`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
@@ -69,6 +30,11 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - "Force stop" twice within five minutes stays a way out: the helper that starts Roost again gives up then and brings Android's lockscreen back.
 - "Try it now" blocks nothing and Home leaves it: it is only a trial, so there should be an easy way out.
 - The full versions of 0.3.0 come out in this order: Ember, Wildfire and Woodpile, then Cauldron and Skewer, then Hearth, and **Roost last**. Each one only when Paul says so.
+- The last game (rc8): a miss is asked again at once, and locking never waits for it. No answer or no way to start: no card and no X. "Try it now" keeps the card with X. The log never names a game or an app.
+- "Combination" is the name of the page and its tab; the window, the setup and the tour keep their words.
+- "About this setting" is 244 wide: not wider, and no smaller letters. Its texts for `home`, `none` and `root` are Paul's word for word.
+- Large letters: a test that Android's font size changes nothing is enough, no second set of pictures.
+- The old branch `check-rc5` was only for repeating `DeviceTest` and has a changed workflow: never merge it. Its last run is read, so Paul can delete it; Claude can't delete branches.
 - Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; there is nothing to do here.
 - The About text on GitHub is set by Paul himself.
 - `main` got the README and its picture on his word on 30 December 2026. Its links to code point to `firelight-kit`; with the full 0.3.0 they go back to relative ones.
