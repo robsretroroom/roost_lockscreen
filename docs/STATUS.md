@@ -5,7 +5,12 @@ Newest test version: **0.3.0-rc10**, [release](https://github.com/robsretroroom/
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-Nothing yet.
+Paul's points after the big check (1 January 2027). The numbers, words and pictures are in `mockups/README.md` of the kit's repository, on `main`; where a picture and the guide differ, the guide counts.
+- **2, waits for kit 44:** the kit makes the accent darker on Light. Roost has no darkening of its own to take out.
+- **19, waits for kit 44:** the second lines of the shared settings come from the kit.
+- **21, Roost's own work:** the chime also for the answer to "Check for updates" and once when a download is finished (`ui/Updates.kt`); and a version found by itself behind an open window is told as soon as that window is closed.
+- **22, waits for kit 44:** a preview of the theme in the panel of "Look and sound".
+- **Licence row, Roost may but doesn't have to:** one row "AndroidX and Jetpack Compose" instead of one for each part.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
