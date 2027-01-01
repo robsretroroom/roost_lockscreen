@@ -61,6 +61,17 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     fun combinationChanged() { combined++; change { it.copy(wrong = 0, forgottenLeft = app.hearth.roost.LockModel.FORGOTTEN_MS) } }
     val hasCombination: Boolean get() { combined; return keeper.combination.set }
 
+    /** Roost's own window is on the screen. While it isn't, messages wait: nothing of Roost's sounds over a game or another app. The lockscreen has messages of its own. */
+    var front by mutableStateOf(true); private set
+    private val waiting = ArrayDeque<Pair<Note, Boolean>>(); private var chimes = false
+    fun onScreen(yes: Boolean) { front = yes; if (yes) next() }
+    /** What waited, one after the other. News without a message of its own only chimes, and never beside one that does. */
+    private fun next() { val w = waiting.removeFirstOrNull(); if (w != null) { chimes = false; put(w.first, w.second, true) } else if (chimes) { chimes = false; sounds.message() } }
+    /** The chime for news that stands in a row or a window: an answer about updates, a download that is finished. */
+    fun chime() { if (front) sounds.message() else chimes = true }
+    /** Nothing is in the way of a message that comes by itself. */
+    val free: Boolean get() = front && note == null && overlays.isEmpty() && !splash && s.tourDone && screen !is SetupScreen && screen !is CrashScreen
+
     /** Roost is on screen again: something may have changed while it was away. */
     fun back() { grants = look(grants.root); guard = keeper.state; if (grants.root != null || s.setupDone) askRoot(false); (screen as? SetupScreen)?.look(); updates.clear(); updates.goOn(); if (s.setupDone) { tourWhenNew(); updates.automatic() }; top?.settle() }
     fun askRoot(ask: Boolean, then: (Boolean) -> Unit = {}) = keeper.root(ask) { r -> grants = look(r); (screen as? SetupScreen)?.look(); top?.settle(); then(r) }
@@ -112,7 +123,8 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     val following get() = s.matchHearth && s.hearthTheme.isNotEmpty() && link.there
     val pal: FirePal by derivedStateOf {
         val mode = if (following) fireModeOf(s.hearthTheme, systemDark) else when (s.theme) { "Light" -> FireMode.Light; "AMOLED" -> FireMode.Amoled; "Follow system" -> if (systemDark) FireMode.Dark else FireMode.Light; else -> FireMode.Dark }
-        firePal(mode, Accents.colors[accent])
+        // the accent is always from Roost's own list, also when Hearth named it: so it is made darker for Light here, once
+        firePal(mode, fireAccent(mode, Accents.colors[accent]))
     }
     val accent: Int get() = if (following) Accents.names.indexOf(s.hearthAccent).coerceAtLeast(0) else s.accent.coerceIn(0, Accents.colors.lastIndex)
     val hearthSetsButtons get() = s.hearthButtons && s.hearthConfirm.isNotEmpty() && link.there
@@ -142,7 +154,9 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     fun goHome() { overlays.clear(); while (stack.size > 1) stack.removeAt(stack.lastIndex); top?.settle() }
 
     /** A message at the bottom. One that says what to [todo] stays longer: whatever failed does, and it never shows the raw error, which goes into the log. */
-    fun say(text: String, ok: Boolean? = true, todo: Boolean = ok == false) { val n = Note(text, ok); note = n; if (ok != null) sounds.message(); later(if (todo) 5000 else FireMessageSpec.SHOW_MS) { if (note === n) note = null } }
+    fun say(text: String, ok: Boolean? = true, todo: Boolean = ok == false) { val n = Note(text, ok); if (front) put(n, todo, ok != null || !sounds.pressing) else if (waiting.none { it.first == n }) waiting += n to todo }
+    /** The chime is for news: one with an ember or a coal chimes, in place of the sound of the press. One without only explains a press, and is silent unless it comes by itself. */
+    private fun put(n: Note, todo: Boolean, chime: Boolean) { note = n; if (chime) sounds.message(); later(if (todo) 5000 else FireMessageSpec.SHOW_MS) { if (note === n) { note = null; if (front) next() } } }
 
     // ---- buttons ----
 
@@ -166,6 +180,9 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     /** A finger did something: the same answer as from the controller. */
     fun touch(f: () -> Unit) { touched = true; sounds.once { sounds.select(); f(); top?.settle() } }
 
+    /** A finger on something that can't be changed here. It makes no sound: what Hearth sets only says so. */
+    fun finger(l: Layer, id: String) { touched = true; sounds.once { if (l.exists(id)) { l.focus.at = id; l.tapped(id) } } }
+
     // ---- the lockscreen ----
 
     init { wallpaper.failed = { keeper.note("An image couldn’t be read: ${it.javaClass.simpleName}") }; loadPicture() }
@@ -181,7 +198,7 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     val whyOff: String? get() = Off.entries.firstOrNull { it.name == guard.why }?.words?.takeIf { it.isNotEmpty() && !guard.on }
     fun pinQuestion() = Question(this, "Android has a PIN", "Roost leaves a PIN, pattern or password alone and stays off while there is one. Remove it in Android’s settings if you want Roost instead.", listOf(Act("Not now"), Act("Open Android’s settings", main = true) { device.openSecurity() }))
     /** Without a controller nobody can enter the combination: then it goes without being asked for. */
-    fun dropCombination() { if (device.pad()) show(CombinationWindow(this, CombinationWindow.Job.REMOVE)) else show(Question(this, "Remove the combination?", "There is no controller to enter it with. After that, holding “Hold to unlock” is enough.", listOf(Act("Cancel"), Act("Remove", main = true) { work({ keeper.combination.remove() }) { combinationChanged(); say("Combination removed") } }), start = 0)) }
+    fun dropCombination() { if (device.pad()) show(CombinationWindow(this, CombinationWindow.Job.REMOVE)) else show(Question(this, "Remove the combination?", "There is no controller to enter it with. After that, holding “Hold to unlock” is enough.", listOf(Act("Cancel"), Act("Remove", main = true) { sounds.answered(); work({ keeper.combination.remove() }) { combinationChanged(); say("Combination removed") } }), start = 0)) }
     /** Says why before Android's own page opens. What is allowed already opens it at once. */
     fun allow(has: Boolean, title: String, why: String, ask: () -> Unit) { if (has) ask() else show(Question(this, title, why, listOf(Act("Not now"), Act("Continue", main = true, run = ask)))) }
     fun askInstall(before: () -> Unit = {}) = allow(device.hasInstall(), "Let Roost install apps?", "Android asks for it once, for new versions of Roost.") { before(); device.askInstall() }
@@ -203,11 +220,15 @@ object Accents {
 
 /** One press, one sound: the one that says most. */
 open class Sounds {
-    private var best: FireSound? = null; private var inside = false
+    private var best: FireSound? = null; private var inside = false; private var hushed = false
+    /** A button or a finger is being answered right now. */
+    val pressing get() = inside
+    /** This press is answered by a message in a moment: its chime stands for both. */
+    fun answered() { hushed = inside }
     protected open fun out(x: FireSound) = FireSounds.play(x)
     private fun weight(x: FireSound) = when (x) { FireSound.Select -> 1; FireSound.Back -> 2; FireSound.Tab -> 3; else -> 5 }
     private fun ask(x: FireSound) { val b = best; if (!inside) out(x) else if (b == null || weight(x) >= weight(b)) best = x }
-    fun once(f: () -> Unit) { if (inside) { f(); return }; inside = true; best = null; try { f() } finally { inside = false; best?.let(::out); best = null } }
+    fun once(f: () -> Unit) { if (inside) { f(); return }; inside = true; best = null; hushed = false; try { f() } finally { inside = false; best?.let { if (!hushed || it == FireSound.Notify) out(it) }; best = null; hushed = false } }
     fun move() = out(FireSound.Move)
     fun edge() = out(FireSound.Edge)
     fun select() = ask(FireSound.Select)

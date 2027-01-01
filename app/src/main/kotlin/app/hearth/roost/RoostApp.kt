@@ -43,7 +43,7 @@ class RoostApp : Application() {
         combination = Combination(File(filesDir, "combination.json"))
         guard = Guard(File(filesDir, "guard.json"), root, Blocker(dir, root, log, { android.os.Process.myPid() }, beats = beats), AndroidWorld(this), log, Stay(dir, packageName, root, log) { android.os.Process.myPid() }, packageName)
         Crash.watch(this); locker = Locker(this)
-        app = App(device, Store(filesDir), filesDir, locker)
+        app = App(device, Store(filesDir), filesDir, locker); app.onScreen(false)
         guard.changed = { main.post { locker.guardChanged(); recents() } }; ended()
         worker.execute { guard.atStart(); if (guard.state.on) main.post { LockService.start(this); locker.warm() } }
         app.link.ask(this)

@@ -72,6 +72,8 @@ fun Root(app: App, splashAt: Float? = null) = Units(app) {
             app.note?.let { n -> Box(Modifier.fillMaxSize().then(if (app.setupRow) Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)) else Modifier).then(if (app.upright) Modifier else Modifier.fireClearOfCamera()).padding(horizontal = 16.dp).padding(bottom = FireSpec.EDGE + if (app.setupRow) FireWideSpec.BUTTON + FireWideSpec.EDGE else if (app.showsHints) FireSpec.BAR else 0.dp), contentAlignment = Alignment.BottomCenter) { FireMessage(n.text, pal, ok = n.ok) } }
             if (app.splash || splashAt != null) Splash(app, splashAt)
         }
+        // a new version that was found behind a window, the setup or the tour is told as soon as that is over
+        LaunchedEffect(app.free, app.updates.untold) { app.updates.tell() }
         // whatever a screen does: the focus never stands on something that isn't drawn
         val top = app.top; val at = top?.focus?.at
         LaunchedEffect(top, at, app.narrow, app.upright) { if (top != null) { repeat(4) { withFrameNanos { } }; top.rescue() } }

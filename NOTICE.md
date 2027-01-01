@@ -8,113 +8,32 @@ By: Copyright © 2026 Paul Ghimboasa (Rob’s Retro Room)
 Text: LICENSE
 Roost is free software under the GNU General Public License, version 3. Source code: https://github.com/robsretroroom/roost_lockscreen
 
-## Jetpack Compose
+## AndroidX and Jetpack Compose
 Licence: Apache License 2.0
 By: The Android Open Source Project
 Text: Apache-2.0.txt
-Draws everything on the screen. https://developer.android.com/jetpack/compose
+https://developer.android.com/jetpack/androidx
 
-## AndroidX Activity
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-The windows of the app. https://developer.android.com/jetpack/androidx
+These parts are in Roost, each by The Android Open Source Project:
 
-## AndroidX Core
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-What is the same on every Android. https://developer.android.com/jetpack/androidx
-
-## AndroidX Lifecycle
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-When the app comes and goes. https://developer.android.com/jetpack/androidx
-
-## AndroidX Annotation
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Arch Core
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Autofill
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Collection
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Concurrent
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX CustomView
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Emoji2
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Graphics
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Interpolator
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX ProfileInstaller
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX SavedState
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Startup
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX Tracing
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
-
-## AndroidX VersionedParcelable
-Licence: Apache License 2.0
-By: The Android Open Source Project
-Text: Apache-2.0.txt
-Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+- Jetpack Compose: draws everything on the screen
+- AndroidX Activity: the windows of the app
+- AndroidX Core: what is the same on every Android
+- AndroidX Lifecycle: when the app comes and goes
+- AndroidX Annotation
+- AndroidX Arch Core
+- AndroidX Autofill
+- AndroidX Collection
+- AndroidX Concurrent
+- AndroidX CustomView
+- AndroidX Emoji2
+- AndroidX Graphics
+- AndroidX Interpolator
+- AndroidX ProfileInstaller
+- AndroidX SavedState
+- AndroidX Startup
+- AndroidX Tracing
+- AndroidX VersionedParcelable
 
 ## Kotlin
 Licence: Apache License 2.0

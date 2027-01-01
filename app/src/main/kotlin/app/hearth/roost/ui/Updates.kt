@@ -56,6 +56,11 @@ class Updates(private val app: App, private val dir: File) {
     /** Opens what is downloaded, and says how long it is. The tests put their own in here. */
     var load: (String) -> Pair<java.io.InputStream, Long> = { u -> open(u).let { it.inputStream to it.contentLengthLong } }
 
+    /** A version that was found by itself and not told yet: a window, the setup or the tour was open, or Roost wasn't on the screen. */
+    var untold by mutableStateOf<String?>(null); private set
+    /** Tells it once nothing is in the way. Only then does it count as told, and as looked for: when Roost ends before, the next start looks again. */
+    fun tell() { val v = untold ?: return; if (!app.free || state.download != null) return; untold = null; app.change { it.copy(toldVersion = v, lastCheck = app.device.now()) }; app.say("Roost $v is available") }
+
     /** The row was pressed. While it loads it only says so: a second download would start into the same file. */
     fun pressed() { val d = state.download; if (d != null) app.say(fireStillDownloading(d.progress), null) else if (state.available != null) app.show(UpdateQuestion(app)) else check(true) }
 
@@ -66,14 +71,15 @@ class Updates(private val app: App, private val dir: File) {
         val tests = app.s.tests
         app.work({ runCatching { pick(fetch("https://api.github.com/repos/${BuildConfig.GITHUB_REPO}/releases?per_page=30"), tests) } }) { r ->
             r.onSuccess { x ->
-                app.change { it.copy(lastCheck = app.device.now()) }
                 val new = x != null && newer(x.version, app.version); release = if (new) x else null
                 state = state.copy(answer = if (new) null else if (asked) FireUpdateAnswer.UpToDate else state.answer, available = if (new) x!!.version else null)
-                if (new) then(); if (new && !asked && state.download == null && app.s.toldVersion != x!!.version && app.overlays.isEmpty() && app.s.tourDone && app.screen !is SetupScreen && app.screen !is CrashScreen) { app.change { it.copy(toldVersion = x.version) }; app.say("Roost ${x.version} is available") }
-            }.onFailure { app.keeper.note("No answer about updates: $it"); if (asked) state = state.copy(answer = FireUpdateAnswer.Unreachable) }
+                if (asked) app.chime()
+                if (new) then(); untold = if (new && !asked && state.download == null && app.s.toldVersion != x!!.version) x.version else null
+                if (untold == null) app.change { it.copy(lastCheck = app.device.now()) } else tell()
+            }.onFailure { app.keeper.note("No answer about updates: $it"); if (asked) { state = state.copy(answer = FireUpdateAnswer.Unreachable); app.chime() } }
         }
     }
-    fun automatic() { val now = app.device.now(); if (app.s.autoUpdate && app.s.setupDone && (now < app.s.lastCheck || now - app.s.lastCheck > 24 * 3600_000L)) check(false) }
+    fun automatic() { val now = app.device.now(); if (untold == null && app.s.autoUpdate && app.s.setupDone && (now < app.s.lastCheck || now - app.s.lastCheck > 24 * 3600_000L)) check(false) }
 
     fun download() {
         val r = release ?: return; if (state.download != null) return
@@ -88,7 +94,7 @@ class Updates(private val app: App, private val dir: File) {
                 if (d.digest().joinToString("") { "%02x".format(it) } != want) { f.delete(); throw IOException("checksum") }
                 f
             }
-        }) { x -> state = state.copy(download = null); x.onSuccess { if (!app.device.install(it)) app.say("Android didn’t open the installer. Try again", false) }.onFailure { app.keeper.note("The update didn’t load: $it"); app.say(if (it.message == "checksum") "The download was damaged. Try again" else "The download didn’t work. Try again", false) } }
+        }) { x -> state = state.copy(download = null); x.onSuccess { if (app.device.install(it)) app.chime() else app.say("Android didn’t open the installer. Try again", false) }.onFailure { app.keeper.note("The update didn’t load: $it"); app.say(if (it.message == "checksum") "The download was damaged. Try again" else "The download didn’t work. Try again", false) } }
     }
     /** Back from Android's page for "Install apps", which was opened for an update: it goes on by itself, also when Roost was started anew meanwhile. */
     fun goOn() {

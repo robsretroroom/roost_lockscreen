@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0-rc31
+**Firelight:** a preview of each theme, and the same accent on Light as in the other apps. From now on a test version has the same number in all seven apps, so rc11 to rc30 don't exist.
+
+- "Look and sound" shows a small picture of Roost in the theme you are on, in your accent colour.
+- On Light the accent is darker, as in the other apps, and small text in it can be read.
+- The chime is for news: it also plays for the answer to "Check for updates" and when a download is finished. An answer that only explains a press stays silent.
+- A message that comes while Roost isn't on the screen waits until you are back. Roost never chimes over a game or another app.
+- Fixed: a new version that was found while a window, the setup or the tour was open was only told a day later. It is told as soon as that is over.
+- Settings that several apps have say the same in their second line.
+- "Licences" has one row for AndroidX and Jetpack Compose. It names every part.
+
+For developers: this version uses kit alpha, https://github.com/robsretroroom/firelight_kit/tree/0516fda
+
 ## 0.3.0-rc10
 **Firelight:** every screen compared with the guide, and the same words and windows as in the other apps.
 

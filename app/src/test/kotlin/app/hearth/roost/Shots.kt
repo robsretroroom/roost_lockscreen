@@ -106,6 +106,7 @@ class PlayLock(val combination: Combination? = null) : LockWorld {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = WIDE, application = android.app.Application::class)
 abstract class Shots {
+    @get:Rule(order = -1) val quick = QuickClock()
     @get:Rule(order = 0) val register = object : TestWatcher() { override fun starting(d: Description) { val a = RuntimeEnvironment.getApplication(); shadowOf(a.packageManager).addActivityIfNotPresent(ComponentName(a, ComponentActivity::class.java)) } }
     @get:Rule(order = 1) val rule = createComposeRule()
     val dir: File = Files.createTempDirectory("roost").toFile(); val device = PlayDevice(); val keeper by lazy { PlayKeeper(dir, device) }; val sounds = PlaySounds(); lateinit var app: App

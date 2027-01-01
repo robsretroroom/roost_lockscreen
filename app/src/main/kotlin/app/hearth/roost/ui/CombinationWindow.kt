@@ -36,7 +36,7 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
         if (!holding || share < 1f) return
         holding = false; waiting = null; share = 0f; app.sounds.back(); if (n == 0) back() else again(null)
     }
-    private fun again(why: String?) { now.clear(); n = 0; note = why; if (why != null) app.sounds.message() }
+    private fun again(why: String?) { now.clear(); n = 0; note = why; if (why != null) app.chime() }
     private fun add(p: Place) {
         val most = if (step == Step.OLD) c.length else Combination.LONGEST
         if (now.size >= most) return
@@ -49,7 +49,7 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
     private fun finish() { waiting = null; holding = false; when (step) {
         Step.OLD -> {}
         Step.FIRST -> if (ready) { first = now.toList(); step = Step.AGAIN; again(null); app.sounds.select() }
-        Step.AGAIN -> if (ready) { if (now != first) { step = Step.FIRST; again("The two were not the same. Start again") } else { busy = true; app.work({ c.save(first) }) { app.combinationChanged(); end(true); app.say("Combination set") } } }
+        Step.AGAIN -> if (ready) { if (now != first) { step = Step.FIRST; again("The two were not the same. Start again") } else { busy = true; app.sounds.answered(); app.work({ c.save(first) }) { app.combinationChanged(); end(true); app.say("Combination set") } } }
     } }
     private fun end(ok: Boolean) { app.entering = null; app.letGo = null; app.close(this); then(ok) }
 
