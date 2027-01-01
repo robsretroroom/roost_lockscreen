@@ -97,7 +97,7 @@ class Rows(val name: String, val state: LazyListState = LazyListState(), /** The
 }
 
 /** A hint of the bar: the button and what it does here. */
-data class Hint(val btn: Btn, val word: String, val with: Btn? = null)
+data class Hint(val btn: Btn, val word: String, val with: Btn? = null, /** What the key shows, where it is no button of its own: then a finger can't press it. */ val key: String? = null)
 
 /** A screen, a dialog or a menu: what has the focus in it, and what the buttons do. The newest one on top gets them. */
 @Stable
@@ -116,6 +116,8 @@ abstract class Layer(val app: App, first: String = "") {
     abstract fun press(id: String)
     /** Whether A does nothing on it, because it can't be changed here. */
     open fun dead(id: String) = false
+    /** A finger on something [dead]. */
+    open fun tapped(id: String) {}
     /** A held, or a long tap. */
     open fun holds(id: String) = false
     open fun hold(id: String) {}
@@ -170,8 +172,11 @@ fun Modifier.item(layer: Layer, id: String, label: String? = null): Modifier = c
         .focusProperties { canFocus = false }
         .combinedClickable(remember { MutableInteractionSource() }, indication = null,
             onLongClick = if (layer.holds(id)) ({ layer.app.touch { layer.focus.at = id; layer.hold(id) } }) else null,
-            onClick = { layer.app.touch { if (layer.exists(id)) { layer.focus.at = id; layer.settle(); layer.press(id) } } })
+            onClick = { if (layer.exists(id) && layer.dead(id)) { layer.app.touched = true; layer.focus.at = id; layer.tapped(id) } else layer.app.touch { if (layer.exists(id)) { layer.focus.at = id; layer.settle(); layer.press(id) } } })
 }
+
+/** Says where something stands that follows a finger by itself, such as the bar of a value. */
+fun Modifier.stands(layer: Layer, id: String): Modifier = composed { DisposableEffect(layer, id) { onDispose { layer.focus.places.remove(id) } }; Modifier.onGloballyPositioned { val r = placeOf(it); if (layer.focus.places.put(id, r) != r) layer.focus.stamp++ } }
 
 /** Only the topmost layer shows its focus: two things never look focused at once. */
 fun Layer.lit(id: String): Boolean = focus.at == id && app.top === this

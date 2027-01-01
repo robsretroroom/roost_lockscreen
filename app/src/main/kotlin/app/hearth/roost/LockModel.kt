@@ -124,6 +124,8 @@ class LockModel(private val world: LockWorld, private val combination: Combinati
         Btn.B -> { waiting = null; share = 0f; if (presses.isEmpty()) phase = Phase.REST else clear() }
         else -> { goal = which; if (combination.set) { phase = Phase.COMBINATION; clear(); share = 0f } else finish() }
     } }
+    /** Select: away from the combination, back to the lockscreen. It never unlocks. */
+    fun quit() { if (phase != Phase.COMBINATION || checking) return; let(); waiting = null; share = 0f; clear(); note = null; phase = Phase.REST }
     private fun add(p: Place) {
         presses += p; entered = presses.size; note = null; if (presses.size < length) return
         checking = true

@@ -48,8 +48,8 @@ android {
         applicationId = "app.hearth.roost"
         minSdk = 31
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "9").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc9"
+        versionCode = (System.getenv("VERSION_CODE") ?: "10").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc10"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         buildConfigField("String", "GITHUB_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "robsretroroom/roost_lockscreen"}\"")
         // whose look, buttons and last game Roost follows
@@ -151,6 +151,7 @@ val checkCompose by tasks.registering {
         val seen = HashMap<String, String>(); val todo = ArrayDeque(listOf(got.get())); val done = HashSet<Any>()
         while (todo.isNotEmpty()) { val c = todo.removeFirst(); if (!done.add(c.id)) continue; c.moduleVersion?.let { seen["${it.group}:${it.name}"] = it.version }; c.dependencies.forEach { d -> (d as? org.gradle.api.artifacts.result.ResolvedDependencyResult)?.let { todo += it.selected } } }
         want.forEach { (k, v) -> if (seen[k] != v) throw GradleException("$k is ${seen[k]}, not $v: a library brought another Compose along") }
+        println("Built with: " + seen.keys.sorted().joinToString())
         println("Compose is $compose: " + want.keys.joinToString { "$it ${seen[it]}" })
     }
 }

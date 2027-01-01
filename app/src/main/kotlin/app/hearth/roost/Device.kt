@@ -32,6 +32,8 @@ interface Device {
     /** Lets the person choose a picture. [then] gets it opened, or null when it can't be read; it isn't called when nothing was chosen. */
     fun pickImage(then: (java.io.InputStream?) -> Unit) {}
     fun hearthInstalled(): Boolean = false
+    /** A controller is built in, connected or was used. */
+    fun pad(): Boolean = app.hearth.roost.firelight.FireController.device != null
     /** The texts that lie in the app itself: licences and what changed. */
     fun asset(name: String): String? = null
 }
@@ -48,4 +50,6 @@ interface Keeper {
     /** Shows the real lockscreen once; [unlocked] is called when it was unlocked, and not when it was left in another way. */
     fun tryNow(unlocked: () -> Unit)
     fun log(): String
+    /** Writes a line into the log: what exactly failed, where a message only says what to do. */
+    fun note(text: String) {}
 }

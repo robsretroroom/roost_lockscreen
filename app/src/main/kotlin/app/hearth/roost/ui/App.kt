@@ -62,7 +62,7 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     val hasCombination: Boolean get() { combined; return keeper.combination.set }
 
     /** Roost is on screen again: something may have changed while it was away. */
-    fun back() { grants = look(grants.root); guard = keeper.state; if (grants.root != null || s.setupDone) askRoot(false); (screen as? SetupScreen)?.look(); updates.clear(); if (s.setupDone) { tourWhenNew(); updates.automatic() }; top?.settle() }
+    fun back() { grants = look(grants.root); guard = keeper.state; if (grants.root != null || s.setupDone) askRoot(false); (screen as? SetupScreen)?.look(); updates.clear(); updates.goOn(); if (s.setupDone) { tourWhenNew(); updates.automatic() }; top?.settle() }
     fun askRoot(ask: Boolean, then: (Boolean) -> Unit = {}) = keeper.root(ask) { r -> grants = look(r); (screen as? SetupScreen)?.look(); top?.settle(); then(r) }
 
     var narrow by mutableStateOf(false); var upright by mutableStateOf(false)
@@ -86,13 +86,18 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     /** The setup's large buttons. They make room while the combination's hints stand in their place, so nothing ever lies on "Next". */
     val setupRow get() = screen is SetupScreen && !(windowHints && top is CombinationWindow)
 
+    /** A combination can be entered here: without any controller nobody could. */
+    val canEnter get() = controller || device.pad()
+    /** There is a last game to speak of: Hearth is here and it is switched on. */
+    val plays get() = link.there && s.lastGame
+
     val link = HearthLink(this)
     /** The wallpaper, blurred and ready to draw. */
     var picture by mutableStateOf<android.graphics.Bitmap?>(null); private set
     fun loadPicture() { val n = s.wallpaper; val l = blur; if (n.isEmpty()) { picture = null; return }; work({ wallpaper.picture(n, l) }) { p -> if (s.wallpaper == n && blur == l) picture = p } }
     /** The blur of the wallpaper: Hearth's while Roost matches it and Hearth hands it over, else Roost's own. */
     val blur: Int get() = link.blur ?: s.bgBlur
-    fun chooseWallpaper() = device.pickImage { i -> work({ i?.let { wallpaper.take(it, device.now()) } }) { n -> if (n == null) say("Could not read that image", false) else useWallpaper(n) } }
+    fun chooseWallpaper() = device.pickImage { i -> work({ i?.let { wallpaper.take(it, device.now()) } }) { n -> if (n == null) say("That image can’t be read. Choose another one", false) else useWallpaper(n) } }
     fun useWallpaper(n: String) { change { it.copy(wallpaper = n) }; loadPicture(); work({ wallpaper.keepOnly(n) }) {}; say(if (n.isEmpty()) "Image removed" else "Your lockscreen has a new picture") }
     val updates = Updates(this, File(dir, "updates"))
 
@@ -136,7 +141,8 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     fun closeAll() { overlays.clear(); top?.settle() }
     fun goHome() { overlays.clear(); while (stack.size > 1) stack.removeAt(stack.lastIndex); top?.settle() }
 
-    fun say(text: String, ok: Boolean? = true) { val n = Note(text, ok); note = n; if (ok != null) sounds.message(); later(if (text.length > 60) 5000 else FireMessageSpec.SHOW_MS) { if (note === n) note = null } }
+    /** A message at the bottom. One that says what to [todo] stays longer: whatever failed does, and it never shows the raw error, which goes into the log. */
+    fun say(text: String, ok: Boolean? = true, todo: Boolean = ok == false) { val n = Note(text, ok); note = n; if (ok != null) sounds.message(); later(if (todo) 5000 else FireMessageSpec.SHOW_MS) { if (note === n) note = null } }
 
     // ---- buttons ----
 
@@ -162,21 +168,27 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
 
     // ---- the lockscreen ----
 
-    init { loadPicture() }
+    init { wallpaper.failed = { keeper.note("An image couldn’t be read: ${it.javaClass.simpleName}") }; loadPicture() }
     init { keeper.changed = { guard = keeper.state } }
     /** Turns Roost on or off, and says what is in the way. */
     fun turn(on: Boolean, then: (Boolean) -> Unit = {}) {
-        if (!on) { keeper.off { guard = keeper.state; if (guard.owed) say("Android’s lockscreen isn’t back: there is no root", false) else say("Roost is off. Android’s lockscreen is back as it was"); then(true) }; return }
+        if (!on) { keeper.off { guard = keeper.state; if (guard.owed) say("Android’s lockscreen isn’t back. Allow Roost in Magisk", false) else say("Roost is off. Android’s lockscreen is back as it was"); then(true) }; return }
         keeper.on { no -> guard = keeper.state; grants = look(if (no == Refusal.ROOT) false else if (no == null) true else grants.root)
-            when (no) { null -> say("Roost is on"); Refusal.PIN -> show(pinQuestion()); Refusal.ROOT -> say("Roost needs root access. Allow it in Magisk", false); Refusal.OVERLAY -> say("Allow “Display over other apps” first", false); Refusal.LOCK -> say("Android didn’t let its lockscreen be turned off", false) }
+            when (no) { null -> say("Roost is on"); Refusal.PIN -> show(pinQuestion()); Refusal.ROOT -> say("Roost needs root access. Allow it in Magisk", false); Refusal.OVERLAY -> say("Allow “Display over other apps” first", false); Refusal.LOCK -> say("Android kept its own lockscreen on. Try again", false) }
             then(no == null) }
     }
     /** Why it is off, when it turned itself off. */
     val whyOff: String? get() = Off.entries.firstOrNull { it.name == guard.why }?.words?.takeIf { it.isNotEmpty() && !guard.on }
     fun pinQuestion() = Question(this, "Android has a PIN", "Roost leaves a PIN, pattern or password alone and stays off while there is one. Remove it in Android’s settings if you want Roost instead.", listOf(Act("Not now"), Act("Open Android’s settings", main = true) { device.openSecurity() }))
+    /** Without a controller nobody can enter the combination: then it goes without being asked for. */
+    fun dropCombination() { if (device.pad()) show(CombinationWindow(this, CombinationWindow.Job.REMOVE)) else show(Question(this, "Remove the combination?", "There is no controller to enter it with. After that, holding “Hold to unlock” is enough.", listOf(Act("Cancel"), Act("Remove", main = true) { work({ keeper.combination.remove() }) { combinationChanged(); say("Combination removed") } }), start = 0)) }
+    /** Says why before Android's own page opens. What is allowed already opens it at once. */
+    fun allow(has: Boolean, title: String, why: String, ask: () -> Unit) { if (has) ask() else show(Question(this, title, why, listOf(Act("Not now"), Act("Continue", main = true, run = ask)))) }
+    fun askInstall(before: () -> Unit = {}) = allow(device.hasInstall(), "Let Roost install apps?", "Android asks for it once, for new versions of Roost.") { before(); device.askInstall() }
     fun tryIt(then: () -> Unit = {}) { if (!grants.overlay) { say("Allow “Display over other apps” first", false); return }; keeper.tryNow { guard = keeper.state; then() } }
 
-    fun start() { if (stack.isEmpty()) { stack += SettingsHome(this); if (!s.setupDone) open(SetupScreen(this)) }; if (s.setupDone) { tourWhenNew(); updates.automatic() } }
+    /** [crash]: the report of the last time, when Roost crashed then. Its page comes first. */
+    fun start(crash: String? = null) { if (stack.isEmpty()) { stack += SettingsHome(this); if (!s.setupDone) open(SetupScreen(this)); if (crash != null) open(CrashScreen(this, crash)) }; if (s.setupDone) { tourWhenNew(); updates.automatic() } }
 
     val version: String get() = BuildConfig.VERSION_NAME.removeSuffix("-debug")
 }

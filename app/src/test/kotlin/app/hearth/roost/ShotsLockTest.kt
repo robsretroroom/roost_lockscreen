@@ -82,4 +82,6 @@ class ShotsLockTest : Shots() {
     @Test fun ownPictureAmoled() = picture("lock_picture_amoled", "AMOLED", 12)
     @Test fun ownPictureLight() = picture("lock_picture_light", "Light", 12)
     @Test fun ownPictureSharp() = picture("lock_picture_sharp", "Dark", 0)
+    private fun asked(end: String) { keeper.combination.save(mine); lock("ask_empty$end") { ask(it, 0) }; val x = m!!; rule.runOnUiThread { mine.take(3).forEach { p -> w.time += 10; x.press(p, if (p == Place.EAST) Btn.B else null, w.time); x.release(p) } }; shot("ask_half$end") }
+    @Test @Config(qualifiers = SQUARE) fun askSquare() = asked("_43"); @Test @Config(qualifiers = EVEN) fun askEven() = asked("_square"); @Test @Config(qualifiers = PHONE) fun askPhone() = asked("_phone"); @Test @Config(qualifiers = PHONE_SIDE) fun askSide() = asked("_phone_side")
 }

@@ -53,7 +53,14 @@ class Updates(private val app: App, private val dir: File) {
         }
     }
 
-    fun check(asked: Boolean) {
+    /** Opens what is downloaded, and says how long it is. The tests put their own in here. */
+    var load: (String) -> Pair<java.io.InputStream, Long> = { u -> open(u).let { it.inputStream to it.contentLengthLong } }
+
+    /** The row was pressed. While it loads it only says so: a second download would start into the same file. */
+    fun pressed() { val d = state.download; if (d != null) app.say(fireStillDownloading(d.progress), null) else if (state.available != null) app.show(UpdateQuestion(app)) else check(true) }
+
+    /** [then]: a newer version was found. */
+    fun check(asked: Boolean, then: () -> Unit = {}) {
         if (state.download != null) return
         if (asked) state = state.copy(answer = FireUpdateAnswer.Looking)
         val tests = app.s.tests
@@ -62,26 +69,32 @@ class Updates(private val app: App, private val dir: File) {
                 app.change { it.copy(lastCheck = app.device.now()) }
                 val new = x != null && newer(x.version, app.version); release = if (new) x else null
                 state = state.copy(answer = if (new) null else if (asked) FireUpdateAnswer.UpToDate else state.answer, available = if (new) x!!.version else null)
-                if (new && asked) app.show(UpdateQuestion(app)) else if (new && app.s.toldVersion != x!!.version && app.overlays.isEmpty() && app.s.tourDone && app.screen !is SetupScreen) { app.change { it.copy(toldVersion = x.version) }; app.say("Roost ${x.version} is there. See Settings, System", true) }
-            }.onFailure { if (asked) state = state.copy(answer = FireUpdateAnswer.Unreachable) }
+                if (new) then(); if (new && !asked && state.download == null && app.s.toldVersion != x!!.version && app.overlays.isEmpty() && app.s.tourDone && app.screen !is SetupScreen && app.screen !is CrashScreen) { app.change { it.copy(toldVersion = x.version) }; app.say("Roost ${x.version} is available") }
+            }.onFailure { app.keeper.note("No answer about updates: $it"); if (asked) state = state.copy(answer = FireUpdateAnswer.Unreachable) }
         }
     }
     fun automatic() { val now = app.device.now(); if (app.s.autoUpdate && app.s.setupDone && (now < app.s.lastCheck || now - app.s.lastCheck > 24 * 3600_000L)) check(false) }
 
     fun download() {
-        val r = release ?: return
-        if (!app.device.hasInstall()) { app.show(Question(app, "Let Roost install apps?", "Android asks for it once, for new versions of Roost.", listOf(Act("Not now"), Act("Continue", main = true) { app.device.askInstall() }))); return }
-        if (r.apk == null || r.sha == null) { app.say("This release has no app to download", false); return }
+        val r = release ?: return; if (state.download != null) return
+        if (!app.device.hasInstall()) { app.askInstall { app.change { it.copy(goesOn = app.device.now()) } }; return }
+        if (r.apk == null || r.sha == null) { app.say("This release has no app yet. Try again later", false); return }
         state = state.copy(download = FireDownload(null))
         app.work({
             runCatching {
-                val want = Regex("[0-9a-fA-F]{64}").find(open(r.sha).inputStream.use { it.readBytes().decodeToString() })?.value?.lowercase() ?: throw IOException("no checksum")
-                dir.mkdirs(); val f = File(dir, "Roost.apk"); val d = java.security.MessageDigest.getInstance("SHA-256"); val c = open(r.apk); val all = c.contentLengthLong; var n = 0L
-                c.inputStream.use { i -> f.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; d.update(b, 0, k); o.write(b, 0, k); n += k; if (all > 0) state = state.copy(download = FireDownload(n.toFloat() / all)) } } }
+                val want = Regex("[0-9a-fA-F]{64}").find(load(r.sha).first.use { it.readBytes().decodeToString() })?.value?.lowercase() ?: throw IOException("no checksum")
+                dir.mkdirs(); val f = File(dir, "Roost.apk"); val d = java.security.MessageDigest.getInstance("SHA-256"); val (from, all) = load(r.apk); var n = 0L
+                from.use { i -> f.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; d.update(b, 0, k); o.write(b, 0, k); n += k; if (all > 0) state = state.copy(download = FireDownload(n.toFloat() / all)) } } }
                 if (d.digest().joinToString("") { "%02x".format(it) } != want) { f.delete(); throw IOException("checksum") }
                 f
             }
-        }) { x -> state = state.copy(download = null); x.onSuccess { if (!app.device.install(it)) app.say("Android didn’t open the installer", false) }.onFailure { app.say(if (it.message == "checksum") "The download was damaged and thrown away" else "The download didn’t work. Try again", false) } }
+        }) { x -> state = state.copy(download = null); x.onSuccess { if (!app.device.install(it)) app.say("Android didn’t open the installer. Try again", false) }.onFailure { app.keeper.note("The update didn’t load: $it"); app.say(if (it.message == "checksum") "The download was damaged. Try again" else "The download didn’t work. Try again", false) } }
+    }
+    /** Back from Android's page for "Install apps", which was opened for an update: it goes on by itself, also when Roost was started anew meanwhile. */
+    fun goOn() {
+        val t = app.s.goesOn; if (t == 0L) return; app.change { it.copy(goesOn = 0) }
+        if (app.device.now() - t !in 0..600_000L) return
+        if (!app.device.hasInstall()) app.say("Allow Roost to install apps first", false) else if (release != null) download() else check(false) { download() }
     }
     /** The installer is done or was cancelled long ago: the file is of no use any more. */
     fun clear() { dir.listFiles()?.forEach { if (app.device.now() - it.lastModified() > 24 * 3600_000L || app.device.installed(it) == true) it.delete() } }

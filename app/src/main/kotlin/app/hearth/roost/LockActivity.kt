@@ -57,6 +57,7 @@ class LockActivity : ComponentActivity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         FireController.onKey(e)
         if (keys.key(e)) return true
+        if (e.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) session?.model?.quit()
         // the keys for the sound still work; everything else ends here
         return if (e.keyCode == KeyEvent.KEYCODE_VOLUME_UP || e.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || e.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) super.dispatchKeyEvent(e) else true
     }

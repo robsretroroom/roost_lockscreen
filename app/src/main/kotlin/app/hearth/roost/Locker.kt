@@ -263,6 +263,7 @@ class Locker(private val app: RoostApp) : Keeper {
     override fun root(ask: Boolean, then: (Boolean) -> Unit) = app.worker.execute { val r = app.guard.root.check(ask); if (r) app.guard.atStart(); app.main.post { then(r) } }
     override fun tryNow(unlocked: () -> Unit) { app.app.work({ LastGame.ask(app) }) { g -> game = g; session?.let { end(it) }; begin(true, WhichApp.Seen(Open(app.packageName, null)), unlocked); runCatching { (app.device.window ?: app).startActivity(intent()) } } }
     override fun log() = app.log.text() + "\nNow: " + controllers() + (if (state.on) ". Roost is on" else ". Roost is off")
+    override fun note(text: String) = app.log.add(text)
     companion object { const val DRAWN_MS = 5000L; const val SETTLE_MS = 250L; const val SHEET_MS = 1500L; const val WAKING_MS = 3000L; const val STAYS_MS = 4000L
         /** Between two looks while a game opens; the longest the card may take to the middle on a busy device; and how long the lockscreen has to be back. */
         const val LOOK_MS = 50L; const val ARRIVES_MS = 1500L; const val RETURNS_MS = 1000L }

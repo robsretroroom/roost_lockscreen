@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).let { it.hide(WindowInsetsCompat.Type.systemBars()); it.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
         FireController.start(this); FireSounds.init(applicationContext, if (app.s.setupDone) null else FireSound.SplashRoost)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { if (app.splash) app.endSplash() else app.touch { app.sounds.back(); app.top?.back() } } })
-        if (app.stack.isEmpty()) { app.start(); Crash.take(application)?.let { app.show(CrashScreen(app, it)) } }
+        if (app.stack.isEmpty()) app.start(Crash.take(application))
         app.link.applySound()
         setContent {
             Root(app)

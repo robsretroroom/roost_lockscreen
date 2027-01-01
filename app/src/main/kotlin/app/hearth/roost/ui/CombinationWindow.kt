@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import app.hearth.roost.LockModel
 import app.hearth.roost.firelight.*
 import app.hearth.roost.guard.Combination
@@ -43,10 +44,12 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
     }
     private fun old() { busy = true; val l = now.toList(); app.work({ c.right(l) }) { ok -> busy = false
         if (!ok) again("That was not it") else if (job == Job.REMOVE) { app.work({ c.remove() }) { app.combinationChanged(); end(true); app.say("Combination removed") } } else { step = Step.FIRST; again(null) } } }
+    /** Only from four presses on is there something to confirm: before that Start does nothing, and nothing says it would. */
+    private val ready get() = step != Step.OLD && n >= Combination.SHORTEST
     private fun finish() { waiting = null; holding = false; when (step) {
         Step.OLD -> {}
-        Step.FIRST -> if (n < Combination.SHORTEST) again("At least four presses") else { first = now.toList(); step = Step.AGAIN; again(null); app.sounds.select() }
-        Step.AGAIN -> { if (now != first) { step = Step.FIRST; again("The two were not the same. Start again") } else { busy = true; app.work({ c.save(first) }) { app.combinationChanged(); end(true); app.say("Combination set") } } }
+        Step.FIRST -> if (ready) { first = now.toList(); step = Step.AGAIN; again(null); app.sounds.select() }
+        Step.AGAIN -> if (ready) { if (now != first) { step = Step.FIRST; again("The two were not the same. Start again") } else { busy = true; app.work({ c.save(first) }) { app.combinationChanged(); end(true); app.say("Combination set") } } }
     } }
     private fun end(ok: Boolean) { app.entering = null; app.letGo = null; app.close(this); then(ok) }
 
@@ -54,17 +57,17 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
     private val next: String get() = note ?: when (step) {
         Step.OLD -> "Each press lights an ember"
         Step.FIRST -> if (n == 0) "Each press lights an ember" else if (n < Combination.SHORTEST) "At least ${Combination.SHORTEST - n} more" else "Press Start to confirm"
-        Step.AGAIN -> if (n == 0) "Enter the same buttons" else "Press Start to save" }
+        Step.AGAIN -> if (!ready) "Enter the same buttons" else "Press Start to save" }
     /** The focus stands nowhere here: every button is a press of the combination. A finger still has Cancel and Done. */
     override fun exists(id: String) = false; override fun home() = ""
-    override val hints get() = listOfNotNull(Hint(Btn.B, if (n == 0) LEAVE else OVER), if (step != Step.OLD) Hint(Btn.START, if (step == Step.AGAIN) "Save" else "Confirm") else null)
+    override val hints get() = listOfNotNull(Hint(Btn.B, if (n == 0) LEAVE else OVER), if (ready) Hint(Btn.START, if (step == Step.AGAIN) "Save" else "Confirm") else null)
     override fun press(id: String) {}
     override fun move(dir: Btn) = false
-    override fun button(b: Btn): Boolean { if (b == Btn.SELECT) back() else if (b == Btn.START) finish() else return false; return true }
+    override fun button(b: Btn): Boolean { if (b == Btn.SELECT) { app.sounds.back(); back() } else if (b == Btn.START) finish() else return false; return true }
     override fun back(): Boolean { end(false); return true }
     /** The bar, with the ring round B while it is held. */
-    @Composable fun Bar(list: List<FireHint>) = FireBottomBar(app.pal, list, side = app.side, item = { h ->
-        if (h.label == LEAVE || h.label == OVER) FireHoldHint(h, { share }, app.pal, onHold = { hold(true) }, onLet = { hold(false) }) else FireHintItem(h, app.pal) })
+    @Composable fun Bar(list: List<FireHint>) = FireBottomBar(app.pal, list.map { h -> if (holds(h)) h.copy(onHold = { hold(true) }, onLet = { hold(false) }, onClick = null) else h }, side = app.side, item = { h ->
+        if (holds(h)) FireHoldHint(h, { share }, app.pal) else FireHintItem(h, app.pal) })
     @Composable override fun Draw() {
         val runs = holding || share > 0f
         LaunchedEffect(runs) { if (!runs) return@LaunchedEffect; var last = -1L; while (isActive) withFrameNanos { t -> if (last >= 0) step(((t - last) / 1_000_000).coerceIn(0, 1000)); last = t } }
@@ -73,12 +76,13 @@ class CombinationWindow(app: App, private val job: Job, private val then: (Boole
             when (step) { Step.OLD -> "Enter it to ${if (job == Job.REMOVE) "remove" else "change"} it. Hold $b to start over."; Step.FIRST -> "Press four to eight buttons: D-pad, letters, L1, R1, L2, R2. Then press Start to confirm. Hold $b to start over or leave."; Step.AGAIN -> "Enter the same again, then press Start to save it. Hold $b to start over." }, content = {
                 Column(Modifier.fillMaxWidth().padding(vertical = FireSpec.EDGE), Arrangement.spacedBy(FireSpec.EDGE), Alignment.CenterHorizontally) {
                     FirePressEmbers(n, if (step == Step.OLD) c.length else Combination.LONGEST, app.pal)
-                    Txt(next, FireType.BODY, if (note != null || step != Step.OLD && n >= Combination.SHORTEST) app.pal.text else app.pal.sub)
+                    Txt(next, FireType.BODY, if (note != null || ready) app.pal.text else app.pal.sub)
                 }
             }) {
-            FireButton("Cancel", app.pal, false, Modifier.tapOnly(app) { back() }, FireButtonStyle.Quiet, animate = app.animate)
-            if (step != Step.OLD) FireButton(if (step == Step.AGAIN) "Save" else "Confirm", app.pal, false, Modifier.tapOnly(app) { finish() }, FireButtonStyle.Accent, animate = app.animate)
+            FireButton("Cancel", app.pal, false, Modifier.tapOnly(app) { app.sounds.back(); back() }, FireButtonStyle.Quiet, animate = app.animate)
+            if (step != Step.OLD) FireButton(if (step == Step.AGAIN) "Save" else "Confirm", app.pal, false, if (ready) Modifier.tapOnly(app) { finish() } else Modifier.alpha(OFF), FireButtonStyle.Accent, animate = app.animate)
         }
     }
-    private companion object { const val LEAVE = "Hold to leave"; const val OVER = "Hold to start over" }
+    private fun holds(h: FireHint) = h.label == LEAVE || h.label == OVER
+    private companion object { /** A button that can't be pressed now. */ const val OFF = 0.4f; const val LEAVE = "Hold to leave"; const val OVER = "Hold to start over" }
 }

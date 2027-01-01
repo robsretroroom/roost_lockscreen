@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-rc10
+**Firelight:** every screen compared with the guide, and the same words and windows as in the other apps.
+
+- A finger can hold "Hold to unlock" in the whole height of the bar, not only on the hint.
+- On the lockscreen, Select leaves the button combination and goes back. It never unlocks.
+- Sound volume and Background blur: the number, the sound and the picture follow while you change them. "Cancel" and B bring the old value back.
+- "Check for updates" says that there is a new version, and the window only opens when you press it. An update goes on by itself after you allowed "Install apps", and can't be started twice.
+- Without a controller no combination can be set, because nobody could enter it. One that is on can always be turned off.
+- Roost says why before Android's page for a permission opens, and each permission shows whether it is allowed.
+- After a crash there is a page of its own instead of a window.
+- Fixed: a tap could go through the tour to the settings behind it.
+- The setup has Hearth's choices in one box, and its last step lets you do what is still missing.
+- Each part Roost is built with has a row of its own in "Licences".
+
+For developers: this version uses kit 43, https://github.com/robsretroroom/firelight_kit/tree/e81ab4d
+
 ## 0.3.0-rc9
 **Firelight:** the tour never covers what it speaks of.
 

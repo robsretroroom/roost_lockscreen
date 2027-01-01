@@ -69,7 +69,7 @@ fun Root(app: App, splashAt: Float? = null) = Units(app) {
             // the newest thing over the page; those under it wait
             val t = app.overlays.lastOrNull()
             if (t != null) key(t) { Over(app, t) }
-            app.note?.let { n -> Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = FireSpec.EDGE + if (app.setupRow) FireWideSpec.BUTTON + FireWideSpec.EDGE else if (app.showsHints) FireSpec.BAR else 0.dp), contentAlignment = Alignment.BottomCenter) { FireMessage(n.text, pal, ok = n.ok) } }
+            app.note?.let { n -> Box(Modifier.fillMaxSize().then(if (app.setupRow) Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)) else Modifier).then(if (app.upright) Modifier else Modifier.fireClearOfCamera()).padding(horizontal = 16.dp).padding(bottom = FireSpec.EDGE + if (app.setupRow) FireWideSpec.BUTTON + FireWideSpec.EDGE else if (app.showsHints) FireSpec.BAR else 0.dp), contentAlignment = Alignment.BottomCenter) { FireMessage(n.text, pal, ok = n.ok) } }
             if (app.splash || splashAt != null) Splash(app, splashAt)
         }
         // whatever a screen does: the focus never stands on something that isn't drawn

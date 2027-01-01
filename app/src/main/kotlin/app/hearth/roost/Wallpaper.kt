@@ -18,13 +18,15 @@ class Wallpaper(private val dir: File, private val decode: (File) -> Bitmap = ::
     fun there(name: String) = name.isNotEmpty() && file(name).isFile
 
     /** Takes a copy of [from] and returns its name, or null when it is no picture. Takes a moment. */
+    /** Told when a picture can't be read. */
+    var failed: (Throwable) -> Unit = {}
     fun take(from: InputStream, now: Long): String? = runCatching {
         dir.mkdirs(); val raw = File(dir, "new.tmp")
         try { from.use { i -> raw.outputStream().use { i.copyTo(it) } }
             val b = decode(raw)
             val name = "wallpaper-$now.jpg"; val made = File(dir, "made.tmp"); made.outputStream().use { check(b.compress(Bitmap.CompressFormat.JPEG, 92, it)) }; check(made.renameTo(file(name))); name
         } finally { raw.delete() }
-    }.getOrNull()
+    }.onFailure { failed(it) }.getOrNull()
     /** Deletes Roost's copies, except [name]. The person's own picture is never touched. */
     fun keepOnly(name: String) { dir.listFiles()?.forEach { if (it.name.startsWith("wallpaper-") && it.name != name) it.delete() } }
 

@@ -12,6 +12,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,7 +62,8 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
         FireHoldLight(pal, warm, art, m.glow)
         var all by remember { mutableStateOf(IntSize.Zero) }; var card by remember { mutableStateOf(Rect.Zero) }
         // only clear of the camera: Android's bars come and go while another app is on its way to the front, and nothing here may jump with them
-        Column(Modifier.fillMaxSize().onSizeChanged { all = it }.then(if (app.upright) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier.fireClearOfCamera())) {
+        // whatever becomes of the hint under a finger, for the bar changes while it is held: when no finger is down any more, nothing is held
+        Column(Modifier.fillMaxSize().pointerInput(m) { awaitPointerEventScope { while (true) { if (awaitPointerEvent(PointerEventPass.Final).changes.none { it.pressed }) m.release(FINGER) } } }.onSizeChanged { all = it }.then(if (app.upright) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier.fireClearOfCamera())) {
             FireHeader(Modifier.alpha(rest), side = app.side, right = {
                 // in numbers the clock itself says the exact time
                 if (words) FireStatus(Words.clock(now, h24), battery, pal) else if (battery != null) Txt("$battery%", FireType.BODY, pal.sub)
@@ -77,21 +80,23 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
         }
         m.note?.takeIf { m.phase == Phase.REST }?.let {
             // in the free half of the bar, so it covers neither the time nor the game; on a narrow screen that is full, and it stands under the header
-            Box(Modifier.fillMaxSize().padding(horizontal = app.side).padding(top = FireSpec.HEADER, bottom = (FireSpec.BAR - FireMessageSpec.HEIGHT) / 2), if (app.narrow) Alignment.TopCenter else Alignment.BottomStart) { FireMessage(it, pal, ok = false) }
+            Box(Modifier.fillMaxSize().then(if (app.upright) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier.fireClearOfCamera()).padding(horizontal = app.side).padding(top = FireSpec.HEADER, bottom = (FireSpec.BAR - FireMessageSpec.HEIGHT) / 2), if (app.narrow) Alignment.TopCenter else Alignment.BottomStart) { FireMessage(it, pal, ok = false) }
         }
     }
 }
 
-private const val UNLOCK = "Hold to unlock"; private const val PLAY = "Hold to play"; private const val OVER = "Hold to start over"
-private val HELD = mapOf(UNLOCK to Btn.A, PLAY to Btn.X, OVER to Btn.B)
+private const val UNLOCK = "Hold to unlock"; private const val PLAY = "Hold to play"; private const val OVER = "Hold to start over"; private const val BACK = "Hold to go back"
+private val HELD = mapOf(UNLOCK to Btn.A, PLAY to Btn.X, OVER to Btn.B, BACK to Btn.B)
+/** All fingers are one: it holds one hint at a time. */
+private const val FINGER = "finger"
 /** What is held here, in the order of every bar. */
 @Composable
 private fun Bar(app: App, m: LockModel, mod: Modifier, uptime: () -> Long) {
     // while the bar changes it can still ask for a hint it had a moment ago, so each word says by itself whose it is
-    val l = when (m.phase) { Phase.COMBINATION -> listOf(Btn.B to OVER); else -> listOfNotNull(Btn.A to UNLOCK, if (m.canPlay) Btn.X to PLAY else null) }
-    val hints = l.map { (b, w) -> FireHint(app.letter(b), w, priority = 0) }
+    val l = when (m.phase) { Phase.COMBINATION -> listOf(Btn.B to if (m.entered == 0) BACK else OVER); else -> listOfNotNull(Btn.A to UNLOCK, if (m.canPlay) Btn.X to PLAY else null) }
+    val hints = l.map { (b, w) -> FireHint(app.letter(b), w, priority = 0, onHold = { m.press(FINGER, b, uptime()) }, onLet = { m.release(FINGER) }) }
     FireBottomBar(app.pal, hints, mod, side = app.side, item = { h -> val b = HELD[h.label] ?: return@FireBottomBar
-        key(b) { FireHoldHint(h, { if (m.which == b) m.share else 0f }, app.pal, onHold = { m.press("finger $b", b, uptime()) }, onLet = { m.release("finger $b") }) } })
+        key(b) { FireHoldHint(h, { if (m.which == b) m.share else 0f }, app.pal) } })
 }
 
 /** The button combination, in the place of the game's card. It never shows which button was pressed. */

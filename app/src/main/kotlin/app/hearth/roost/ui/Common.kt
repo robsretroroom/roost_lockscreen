@@ -1,18 +1,11 @@
 package app.hearth.roost.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,12 +66,12 @@ fun hintsOf(layer: Layer): List<FireHint> {
     if (app.top !== layer) return emptyList()
     // the order of every bar goes by the button's role, not by the letter printed on it
     val roles = java.util.IdentityHashMap<FireHint, String>()
-    return fireInOrder(layer.hints.map { h -> FireHint(app.letter(h.btn) + (h.with?.let { "/" + app.letter(it) } ?: ""), h.word, priority = firePriority(h.with?.let { h.btn.name + "/" + it.name } ?: role(h.btn)), onFirst = h.with?.let { { app.press(h.btn); app.touched = true } }, onClick = { app.press(h.with ?: h.btn); app.touched = true }).also { roles[it] = role(h.btn) } }) { roles[it]!! }
+    return fireInOrder(layer.hints.map { h -> FireHint(h.key ?: (app.letter(h.btn) + (h.with?.let { "/" + app.letter(it) } ?: "")), h.word, priority = firePriority(h.with?.let { h.btn.name + "/" + it.name } ?: role(h.btn)), onFirst = h.with?.let { { app.press(h.btn); app.touched = true } }, onClick = if (h.key != null) null else ({ app.press(h.with ?: h.btn); app.touched = true })).also { roles[it] = role(h.btn) } }) { roles[it]!! }
 }
 private fun role(b: Btn) = when (b) { Btn.START -> "Start"; Btn.SELECT -> "Select"; else -> b.name }
 
 @Composable
-fun Pill(layer: Layer, id: String, label: String, modifier: Modifier = Modifier, style: FireButtonStyle = FireButtonStyle.Glass, icon: List<String>? = null) =
+fun Pill(layer: Layer, id: String, label: String, modifier: Modifier = Modifier, style: FireButtonStyle, icon: List<String>? = null) =
     FireButton(label, layer.app.pal, layer.lit(id), modifier.item(layer, id, label), style, icon, layer.app.animate)
 fun Modifier.card(app: App, radius: Dp = FireSpec.TILE_RADIUS) = this.fireGlass(app.pal, RoundedCornerShape(radius))
 
@@ -89,15 +82,3 @@ fun MenuRow(layer: Layer, id: String, label: String, icon: List<String>? = null,
 
 /** The time, for the big clock. The picture tests give a fixed one. */
 val LocalNow = compositionLocalOf<Long?> { null }
-
-/** The bar of the sound volume: it fills with the accent, and a finger can pull its knob. */
-@Composable
-fun Position(app: App, pal: FirePal, share: Float, m: Modifier, lit: Boolean = false, seek: (Float) -> Unit) {
-    var drag by remember { mutableStateOf<Float?>(null) }
-    BoxWithConstraints(m.height(28.dp).pointerInput(Unit) { detectTapGestures { app.touch { seek((it.x / size.width).coerceIn(0f, 1f)) } } }
-        .pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { drag?.let(seek); drag = null }, onDragCancel = { drag = null }) { c, _ -> drag = (c.position.x / size.width).coerceIn(0f, 1f) } }, contentAlignment = Alignment.CenterStart) {
-        val x = (drag ?: share).coerceIn(0f, 1f); FireBarTrack(x, pal, pal.text.copy(alpha = 0.28f), height = 5.dp)
-        val knob = if (lit) 26.dp else 18.dp // it grows round its middle
-        Box(Modifier.offset(x = (maxWidth - 18.dp) * x + 9.dp - knob / 2).size(knob).fireFocus(lit, FireFocusKind.Grow, knob / 2, pal, false).background(if (lit) pal.focusFill else pal.text, CircleShape).border(2.dp, pal.accent, CircleShape))
-    }
-}

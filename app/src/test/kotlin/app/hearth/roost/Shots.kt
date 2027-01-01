@@ -53,13 +53,16 @@ class PlayDevice : Device {
     override fun askNotifications() { asked += "notes" }
     override fun hasInstall() = inst
     override fun askInstall() { asked += "install" }
-    override fun install(f: File) = true
+    override fun install(f: File): Boolean { installs++; return true }
     override fun installed(apk: File): Boolean? = null
     override fun copyText(label: String, text: String) { copied = text }
     override fun leave() { left = true }
     var image: ByteArray? = null
     override fun pickImage(then: (java.io.InputStream?) -> Unit) = then(image?.inputStream())
     override fun hearthInstalled() = hearth
+    /** A controller was noticed, though the setting "Controller" says how it looks. */
+    var pad = true; override fun pad() = pad
+    var clock24 = true; override fun h24() = clock24; var installs = 0
     val pages = ArrayList<String>()
     override fun openPage(url: String) { pages += url }
     override fun asset(name: String): String? = (if (name == "licences/CHANGELOG.md" || name == "licences/NOTICE.md" || name == "licences/LICENSE") File("../" + name.substringAfter('/')) else File("../$name")).takeIf { it.isFile }?.readText()
@@ -72,6 +75,7 @@ class PlayKeeper(dir: File, private val device: PlayDevice) : Keeper {
     override fun off(then: () -> Unit) { state = GuardState(); then() }
     override fun root(ask: Boolean, then: (Boolean) -> Unit) = then(root)
     override fun tryNow(unlocked: () -> Unit) { tried++; if (opens) unlocked() }
+    val notes = ArrayList<String>(); override fun note(text: String) { notes += text }
     override fun log() = "2026-12-29 21:47:00  Turned on"
 }
 /** One short press while a combination is entered. */
