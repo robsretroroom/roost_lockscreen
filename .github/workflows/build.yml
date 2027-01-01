@@ -137,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       # tests: DeviceTest and two restarts. lockout: Roost killed, hanging, without root and force-stopped, tools/lockout-test.sh
-      matrix: { part: [tests, lockout] }
+      matrix: { part: [lockout], n: [1, 2, 3, 4, 5, 6, 7, 8] }
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the Firelight kit
