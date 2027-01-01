@@ -1,7 +1,7 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc10**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc10), commit `784ef9a` (the head of `release-0.3.0-rc10`),
-**versionCode 10**, **kit 43** (`e81ab4d`).
+Newest test version: **0.3.0-rc31**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc31), commit `9f876cf` (the head of `release-0.3.0-rc31`),
+**versionCode 11**, **kit alpha** (`283e6b6`, 44 in the code). From now on a round has the same number in all seven apps, so rc11 to rc30 don't exist.
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
@@ -12,6 +12,8 @@ Nothing yet.
   the log (Settings, System) *before* he restarts. Since rc2 Roost checks after unlocking whether the buttons reach the open app, and the log names the controllers Android sees.
 
 ## What only Paul can try, on the G2
+- From rc31: the accent on Light on the real screen, and the preview of each theme. The chime for "Check for updates" and for a finished download; go to another app while it loads: silent there, one chime back in Roost.
+  With Match Hearth on, tap a locked row: the message, no sound. Turning Roost on or off and asking for root make the sound of the press and chime when the answer comes: is that good, or too much?
 - From rc10: hold the hint with a finger near the bar's upper edge; Select while the combination is asked; the sound volume by finger and with "Cancel"; the next update after allowing "Install apps" (it should go
   on by itself); each permission's window in Settings, System.
 - From rc3, no answer yet: "Clear all" in the recent apps (Roost has to come back by itself); the real Home button while locked (does the G2 hand it to `HomeKeyService` at all?); the splash sound.
