@@ -4,8 +4,7 @@ Newest test version: **0.3.0-rc10**, [release](https://github.com/robsretroroom/
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-- **A finger that Android's gestures take away** (phones with gestures, not the G2's buttons): could the hold go on, as the finger is still down? An idea from rc10's tests, in rc9 too. It touches the lock itself, so
-  it needs Paul's word and the lockout test.
+Nothing yet.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -47,6 +46,7 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - Hearth's, Cauldron's and Skewer's half of "Hold to play" is built in their own chats. No message to them is wanted from here; what the guide needs goes through Paul to the guide chat.
 
 ## Decided against, and why
+- A hold that goes on after Android's gestures took the finger away (Paul, 1 January 2027): the hold stops, as it does now. Roost must never open by itself when nobody may be holding it.
 - Drawn or moving fire on the lockscreen: the guide wants warmth, not flames, and nothing moves by itself. A sound on waking or for each press of a combination: others could listen.
 - A sheet that lets touches through: Android makes it 20 % see-through, so Home shone through in rc2. It is opaque now, takes the touches, and only lives while the watcher runs. It has `fitInsetsTypes = 0`,
   or it would get shorter and jump whenever Android's bars show.
