@@ -1,6 +1,7 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc10**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc10), its commit is the head of the branch `release-0.3.0-rc10`, **kit 43** (`e81ab4d`).
+Newest test version: **0.3.0-rc10**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc10), commit `784ef9a` (the head of `release-0.3.0-rc10`),
+**versionCode 10**, **kit 43** (`e81ab4d`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
