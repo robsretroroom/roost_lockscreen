@@ -4,7 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -23,6 +26,8 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -168,11 +173,13 @@ fun Modifier.item(layer: Layer, id: String, label: String? = null): Modifier = c
     Modifier
         .onGloballyPositioned { val r = placeOf(it); if (layer.focus.places.put(id, r) != r) layer.focus.stamp++ }
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+        // the kit's locked row keeps a tap for itself: so it is heard here before, and only when the finger didn't scroll
+        .then(if (!layer.dead(id)) Modifier else Modifier.pointerInput(layer, id) { awaitEachGesture { awaitFirstDown(false, PointerEventPass.Initial); if (waitForUpOrCancellation(PointerEventPass.Initial) != null && layer.exists(id) && layer.dead(id)) { layer.app.touched = true; layer.focus.at = id; layer.tapped(id) } } })
         // the controller's focus is Roost's own: Android's must not wander about beside it
         .focusProperties { canFocus = false }
         .combinedClickable(remember { MutableInteractionSource() }, indication = null,
             onLongClick = if (layer.holds(id)) ({ layer.app.touch { layer.focus.at = id; layer.hold(id) } }) else null,
-            onClick = { if (layer.exists(id) && layer.dead(id)) { layer.app.touched = true; layer.focus.at = id; layer.tapped(id) } else layer.app.touch { if (layer.exists(id)) { layer.focus.at = id; layer.settle(); layer.press(id) } } })
+            onClick = { if (!layer.dead(id)) layer.app.touch { if (layer.exists(id)) { layer.focus.at = id; layer.settle(); layer.press(id) } } })
 }
 
 /** Says where something stands that follows a finger by itself, such as the bar of a value. */

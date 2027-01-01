@@ -24,7 +24,7 @@ class Tour(app: App) : Layer(app, "next") {
     private val keys get() = app.showsHints
     private fun text(i: Int) = when (i) {
         0 -> "Next time your device wakes, the rooster is there. " + if (app.controller) "Hold ${app.letter(Btn.A)} until the ring is full." + (if (app.plays) " Hold ${app.letter(Btn.X)} to go back to your last game." else "")
-            else if (app.plays) "With a finger, hold “Hold to unlock” until the ring is full, or “Hold to play” for your last game." else "Hold the hint at the bottom right with a finger until the ring is full."
+            else if (app.plays) "With a finger, hold “Hold to unlock” until the ring is full, or “Hold to play” for your last game." else "Hold the hint at the bottom right until the ring is full."
         // one line, so the card fits below on every screen
         1 -> "Turn it on or off, choose the clock, and try it."
         2 -> if (app.hasCombination) "Asks for your buttons before it unlocks." else "Off for now. It keeps casual users out."
