@@ -3,9 +3,15 @@
 Newest test version: **0.3.0-rc9**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc9), its commit is the head of the branch `release-0.3.0-rc9`, **kit 42** (`cbb11ad`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
+## 0.3.0-rc10 is built and tested, and not released: it waits for Paul
+His order of 1 January 2027 (kit 43, `e81ab4d`, and his answers to `docs/GUIDE-CHECK.md`) is done. Every test passed on `8b35080`. After that only `NOTICE.md` (the smaller libraries) and a shorter sentence on
+the crash page changed: both still have to go through the whole check.
+- **His decision is missing:** on 4:3 and square the card "Your combination" on the lockscreen is cut off below the embers, so "That was not it" and "Forgot your combination?" can't be seen (`ask_wrong_43`,
+  `ask_forgotten_square`). Older than rc10, found because these shapes have pictures now. Proposal: while it asks, the large clock makes room there, and the exact time stays in the header.
+- After that: the whole check, the new pictures into `docs/firelight-pictures` (`window_crash` goes, `crash_*` replace it), then the release.
+
 ## The list for the next version (build only on "start")
-- **The settings' cards on very small 16:9 screens** (640 to 800 units wide, `SettingsHome`): the page counts three cards in a row there, the kit draws two. So on screens under 370 or so high "Hearth" could stand
-  partly under the hints when it has the focus. Seen in the code while building rc9, not tried, and only corrected for the tour. Paul hasn't said anything about it yet.
+Nothing yet.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -33,6 +39,8 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - The full versions of 0.3.0 come out in this order: Ember, Wildfire and Woodpile, then Cauldron and Skewer, then Hearth, and **Roost last**. Each one only when Paul says so.
 - The last game (rc8): a miss is asked again at once, and locking never waits for it. No answer or no way to start: no card and no X. "Try it now" keeps the card with X. The log never names a game or an app.
 - "Combination" is the name of the page and its tab; the window, the setup and the tour keep their words.
+- From his order for rc10, where it replaced something older: tour card 2 on 4:3 and square stands below its item at 400 wide; the setup's card "Android's lockscreen" is gone, its sentence stands in the step's text;
+  a line that is only read has no hint and no message; a message that says what to do stays 5 seconds whatever its length. Without any controller a combination can be removed without entering it.
 - "About this setting" is 244 wide: not wider, and no smaller letters. Its texts for `home`, `none` and `root` are Paul's word for word.
 - Large letters: a test that Android's font size changes nothing is enough, no second set of pictures.
 - The old branch `check-rc5` was only for repeating `DeviceTest` and has a changed workflow: never merge it. Its last run is read, so Paul can delete it; Claude can't delete branches.

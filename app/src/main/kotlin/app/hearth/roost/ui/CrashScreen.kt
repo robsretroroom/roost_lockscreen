@@ -15,7 +15,7 @@ class CrashScreen(app: App, private val report: String) : Layer(app, "go") {
     /** The tour and a look for a new version waited for this page. */
     override fun back(): Boolean { app.close(this); app.tourWhenNew(); return true }
     @Composable override fun Draw() = Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) { Strip()
-        FireStateScreen("Roost stopped", "Something went wrong the last time, but nothing stays blocked.", app.pal, Modifier.weight(1f), mark = { FireDimMark(FireApp.Roost, app.pal) }) {
+        FireStateScreen("Roost stopped", "Something went wrong, but nothing stays blocked.", app.pal, Modifier.weight(1f), mark = { FireDimMark(FireApp.Roost, app.pal) }) {
             Pill(this@CrashScreen, "go", "Continue", style = FireButtonStyle.Accent); Pill(this@CrashScreen, "copy", "Copy details", style = FireButtonStyle.Glass) }
         if (app.showsHints) HintBar(this@CrashScreen, hintsOf(this@CrashScreen)) }
 }

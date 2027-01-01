@@ -32,6 +32,90 @@ By: The Android Open Source Project
 Text: Apache-2.0.txt
 When the app comes and goes. https://developer.android.com/jetpack/androidx
 
+## AndroidX Annotation
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Arch Core
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Autofill
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Collection
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Concurrent
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX CustomView
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Emoji2
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Graphics
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Interpolator
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX ProfileInstaller
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX SavedState
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Startup
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX Tracing
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
+## AndroidX VersionedParcelable
+Licence: Apache License 2.0
+By: The Android Open Source Project
+Text: Apache-2.0.txt
+Comes with Jetpack Compose and the other AndroidX libraries. https://developer.android.com/jetpack/androidx
+
 ## Kotlin
 Licence: Apache License 2.0
 By: JetBrains s.r.o. and contributors
@@ -49,6 +133,18 @@ Licence: Apache License 2.0
 By: JetBrains s.r.o. and contributors
 Text: Apache-2.0.txt
 Reads and writes the settings. https://github.com/Kotlin/kotlinx.serialization
+
+## JetBrains Annotations
+Licence: Apache License 2.0
+By: JetBrains s.r.o.
+Text: Apache-2.0.txt
+Comes with Kotlin. https://github.com/JetBrains/java-annotations
+
+## Guava ListenableFuture
+Licence: Apache License 2.0
+By: The Guava Authors
+Text: Apache-2.0.txt
+Comes with AndroidX Concurrent. https://github.com/google/guava
 
 ## Fraunces
 Licence: SIL Open Font License 1.1
