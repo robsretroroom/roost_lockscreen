@@ -83,12 +83,12 @@ echo "free after $n"
 [ "$2" = says ] && { i=0; while [ $i -lt 30 ]; do said=$(logcat -d -v raw -s RoostFakeGame:I | sed -n "s/^says //p" | tail -n 1); [ "${said:-0}" -gt "$t" ] && { echo "said at $said"; break; }; i=$((i+1)); sleep 0.1; done; echo "gone at $gone"; }
 M
   adb push /tmp/s.sh /data/local/tmp/s.sh > /dev/null; adb shell "su 0 sh /data/local/tmp/s.sh '${1:-exit 0}' $2" 2>&1 | tr -d '\r' | grep -v "Broken pipe"; }
-# start_ <least ms> <most ms> <what happens meanwhile> <name> [lock_too: the lockscreen may be back instead; says: the picture never goes before the game said so]
+# start_ <least ms> <most ms> <what happens meanwhile> <name> [lock_too: the lockscreen may be back instead; says: the picture never goes before the game said so] [most ms after that]
 start_() { local o n; o=$(begin_ "$3" "$5"); n=$(echo "$o" | grep -oE '(free|back) after [0-9]+' | grep -oE '[0-9]+'); say "$4: ${n:-?} ms ($(echo "$o" | tr '\n' ' '))"
   if [ "$5" = lock_too ]; then echo "$o" | grep -q "^back after" && say "ok: $4: the lockscreen says so" || { fail "$4: it opened instead"; sh_ "tail -n 12 $F/log.txt"; adb shell "logcat -b events -d | grep -E 'wm_(create|resume|pause|stop|finish|set_resumed|task|on_)' | tail -40 | cut -c1-200"; }; fi
   # the test sees the end of the picture a little late, so the least time still counts too
   if [ "$5" = says ]; then local said gone; said=$(echo "$o" | sed -n 's/^said at //p'); gone=$(echo "$o" | sed -n 's/^gone at //p')
-    if [ -z "$said" ] || [ -z "$gone" ]; then fail "$4: no note of when the game said so (${said:-none}), or of when the picture went (${gone:-none})"; elif [ "$gone" -lt "$said" ]; then fail "$4: the picture went $((said - gone)) ms before the game said so"; else say "ok: $4: the picture went $((gone - said)) ms after the game said so"; fi; fi
+    if [ -z "$said" ] || [ -z "$gone" ]; then fail "$4: no note of when the game said so (${said:-none}), or of when the picture went (${gone:-none})"; elif [ "$gone" -lt "$said" ]; then fail "$4: the picture went $((said - gone)) ms before the game said so"; elif [ -n "$6" ] && [ $((gone - said)) -gt "$6" ]; then fail "$4: the picture went only $((gone - said)) ms after the game said so, wanted $6 at most"; else say "ok: $4: the picture went $((gone - said)) ms after the game said so"; fi; fi
   [ "$1" = 0 ] && [ "$2" != $LIMIT ] || echo "$o" | grep -q "it waits" || fail "$4: the picture didn't wait"
   [ -n "$n" ] && [ "$n" -ge "$1" ] && [ "$n" -le "$2" ] || fail "$4: ${n:-?} ms, wanted $1 to $2"; }
 # No game after all: either everything is free, or the lockscreen is there as before and its buttons open it
@@ -99,6 +99,12 @@ fresh() {
   sh_ "rm -f $F/guard/stay"; sleep 5; adb shell am force-stop $P; root_off > /dev/null; adb shell cmd statusbar send-disable-flag none; adb shell settings put secure enabled_accessibility_services "$O"; adb shell settings put secure accessibility_enabled 1; adb shell locksettings set-disabled true > /dev/null
   sh_ "rm -rf $F/guard $F/log.txt"; root_on; put; adb shell am start -W -n $P/app.hearth.roost.MainActivity > /dev/null; waitfor "its Home service is on, beside the other" 25 has "$OWN"; waitfor "and Android has connected it" 10 bound 'Roost'; }
 put() { for f in guard.json settings.json test-root combination.json; do if [ -f /tmp/lo/$f ]; then adb push /tmp/lo/$f /data/local/tmp/$f > /dev/null; sh_ "cp /data/local/tmp/$f $F/$f; chown $U:$U $F/$f; restorecon $F/$f" > /dev/null; else sh_ "rm -f $F/$f"; fi; done; }
+
+# on a slow computer Android's launcher may freeze while Android starts, and its "not responding" window takes every button. Only here, before Roost ever started, is it
+# cleared away, and it says so. From then on a frozen window is a failure
+thaw() { local n f; adb shell settings put global hide_error_dialogs 1; for n in 1 2 3; do adb shell input keyevent KEYCODE_HOME; f=""; for _ in $(seq 20); do f=$(focus | grep -i 'Not Responding.*launcher') && break; sleep 1; done
+  [ -z "$f" ] && { say "before the test: no frozen launcher"; return; }; say "before the test: a frozen launcher was cleared away ($n): $f"; adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 10; done; }
+thaw
 
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk > /dev/null || exit 1; adb install -r -g -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null || exit 1
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system screen_off_timeout 600000; adb shell wm dismiss-keyguard; adb shell settings put global hide_error_dialogs 1; adb shell input keyevent KEYCODE_BACK
@@ -132,7 +138,7 @@ for MODE in "without a combination" "with a combination"; do
   [ "$(adb shell locksettings get-disabled | tr -d '\r')" = false ] && say "ok: Android's own lockscreen is back" || fail "Android's own lockscreen isn't back"; adb shell locksettings set-disabled true > /dev/null; usable "after two force stops"
   say "---- the game's app shows its card: the picture stays until then, and not longer"; game shows 1; fresh; lock
   adb shell am broadcast -a app.hearth.roost.CARD_SHOWS -p $P > /dev/null; sleep 1; on LockActivity && curtain && say "ok: without a start the broadcast does nothing" || fail "a broadcast from anywhere took the picture away"
-  start_ 1700 3600 ':' "the card is there after two seconds"; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after the start"
+  start_ 1700 $LIMIT ':' "the card is there after two seconds" says 1000; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after the start"
   say "---- it says so 600 ms after its card is there, as Cauldron and Skewer do at the latest"; game later 1; fresh; lock; start_ 500 3600 ':' "the card is there, and 600 ms later it says so" says; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after a card that says so later"
   say "---- it says so too late: five seconds stay five seconds"; game toolate 1; fresh; lock; start_ 3500 $LIMIT ':' "too late"; waitfor "the game is in front" 4 ingame; usable "after a card that came too late"
   say "---- an app that doesn't know the card"; game silent 0; fresh; lock; start_ 0 2500 ':' "the picture goes when its card has arrived"; waitfor "the game is in front" 4 ingame; usable "after a start without the card"
