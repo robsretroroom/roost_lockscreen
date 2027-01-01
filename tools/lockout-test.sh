@@ -75,14 +75,20 @@ i=0; until tail -n 1 $L | grep -qE "Waits for the card|app is in front|Freed|Unl
 t=$(now); sheet && echo "it waits"; eval "$1"
 while :; do n=$(( $(now) - t )); [ $n -gt 15000 ] && break
   if sheet; then [ "$2" = lock_too ] && grep -q "The game didn" $L && { echo "back after $n"; exit 0; }; continue; fi
+  [ "$2" = says ] && gone=$(now)
   dumpsys window displays | grep -m1 mCurrentFocus= | grep -q LockActivity && continue
   break; done
 echo "free after $n"
+# when the game said that its card is there: its own note, and only one from this start. A report that is still to come is waited for
+[ "$2" = says ] && { i=0; while [ $i -lt 30 ]; do said=$(logcat -d -v raw -s RoostFakeGame:I | sed -n "s/^says //p" | tail -n 1); [ "${said:-0}" -gt "$t" ] && { echo "said at $said"; break; }; i=$((i+1)); sleep 0.1; done; echo "gone at $gone"; }
 M
   adb push /tmp/s.sh /data/local/tmp/s.sh > /dev/null; adb shell "su 0 sh /data/local/tmp/s.sh '${1:-exit 0}' $2" 2>&1 | tr -d '\r' | grep -v "Broken pipe"; }
-# start_ <least ms> <most ms> <what happens meanwhile> <name> [lock_too: the lockscreen may be back instead]
+# start_ <least ms> <most ms> <what happens meanwhile> <name> [lock_too: the lockscreen may be back instead; says: the picture never goes before the game said so]
 start_() { local o n; o=$(begin_ "$3" "$5"); n=$(echo "$o" | grep -oE '(free|back) after [0-9]+' | grep -oE '[0-9]+'); say "$4: ${n:-?} ms ($(echo "$o" | tr '\n' ' '))"
   if [ "$5" = lock_too ]; then echo "$o" | grep -q "^back after" && say "ok: $4: the lockscreen says so" || { fail "$4: it opened instead"; sh_ "tail -n 12 $F/log.txt"; adb shell "logcat -b events -d | grep -E 'wm_(create|resume|pause|stop|finish|set_resumed|task|on_)' | tail -40 | cut -c1-200"; }; fi
+  # the test sees the end of the picture a little late, so the least time still counts too
+  if [ "$5" = says ]; then local said gone; said=$(echo "$o" | sed -n 's/^said at //p'); gone=$(echo "$o" | sed -n 's/^gone at //p')
+    if [ -z "$said" ] || [ -z "$gone" ]; then fail "$4: no note of when the game said so (${said:-none}), or of when the picture went (${gone:-none})"; elif [ "$gone" -lt "$said" ]; then fail "$4: the picture went $((said - gone)) ms before the game said so"; else say "ok: $4: the picture went $((gone - said)) ms after the game said so"; fi; fi
   [ "$1" = 0 ] && [ "$2" != $LIMIT ] || echo "$o" | grep -q "it waits" || fail "$4: the picture didn't wait"
   [ -n "$n" ] && [ "$n" -ge "$1" ] && [ "$n" -le "$2" ] || fail "$4: ${n:-?} ms, wanted $1 to $2"; }
 # No game after all: either everything is free, or the lockscreen is there as before and its buttons open it
@@ -127,7 +133,7 @@ for MODE in "without a combination" "with a combination"; do
   say "---- the game's app shows its card: the picture stays until then, and not longer"; game shows 1; fresh; lock
   adb shell am broadcast -a app.hearth.roost.CARD_SHOWS -p $P > /dev/null; sleep 1; on LockActivity && curtain && say "ok: without a start the broadcast does nothing" || fail "a broadcast from anywhere took the picture away"
   start_ 1700 3600 ':' "the card is there after two seconds"; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after the start"
-  say "---- it says so 600 ms after its card is there, as Cauldron and Skewer do at the latest"; game later 1; fresh; lock; start_ 900 3600 ':' "the card is there, and 600 ms later it says so"; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after a card that says so later"
+  say "---- it says so 600 ms after its card is there, as Cauldron and Skewer do at the latest"; game later 1; fresh; lock; start_ 500 3600 ':' "the card is there, and 600 ms later it says so" says; waitfor "the game is in front" 4 ingame; waitfor "nothing is blocked" 3 not blocked; usable "after a card that says so later"
   say "---- it says so too late: five seconds stay five seconds"; game toolate 1; fresh; lock; start_ 3500 $LIMIT ':' "too late"; waitfor "the game is in front" 4 ingame; usable "after a card that came too late"
   say "---- an app that doesn't know the card"; game silent 0; fresh; lock; start_ 0 2500 ':' "the picture goes when its card has arrived"; waitfor "the game is in front" 4 ingame; usable "after a start without the card"
   say "---- the game's app never answers"; game silent 1; fresh; lock; start_ 3500 $LIMIT ':' "it says nothing"; waitfor "the game is in front" 4 ingame; usable "after no answer"

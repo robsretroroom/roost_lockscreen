@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 
 /**
@@ -18,5 +20,6 @@ public class FakeGame extends Activity {
         if ("toolate".equals(how)) new Handler().postDelayed(this::shows, 6500);
         if ("crashes".equals(how)) new Handler().postDelayed(() -> { throw new IllegalStateException("as the test wants it"); }, 700);
     }
-    private void shows() { sendBroadcast(new Intent("app.hearth.roost.CARD_SHOWS").setPackage("app.hearth.roost.debug")); }
+    /** Right before its report it notes the time, on the clock of /proc/uptime: tools/lockout-test.sh reads it. */
+    private void shows() { Log.i("RoostFakeGame", "says " + SystemClock.elapsedRealtime()); sendBroadcast(new Intent("app.hearth.roost.CARD_SHOWS").setPackage("app.hearth.roost.debug")); }
 }
