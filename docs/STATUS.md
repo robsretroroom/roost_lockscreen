@@ -5,12 +5,19 @@ Newest test version: **0.3.0-rc10**, [release](https://github.com/robsretroroom/
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-Paul's points after the big check (1 January 2027). The numbers, words and pictures are in `mockups/README.md` of the kit's repository, on `main`; where a picture and the guide differ, the guide counts.
-- **2, waits for kit 44:** the kit makes the accent darker on Light. Roost has no darkening of its own to take out.
+Paul's points after the big check (1 January 2027), with his later answers. Numbers and words: `mockups/README.md` of the kit's repository, on `main`. Its table counts before the pictures, and the guide before both.
+- **2, waits for kit 44:** the kit has one function that darkens an app's own accent on Light. Call it once, for Roost's own accent and for Hearth's too, because that comes only by its name. The colour Roost hands
+  over at the start of a game stays as the other apps know it: Hearth's as Hearth sent it, never darkened twice.
 - **19, waits for kit 44:** the second lines of the shared settings come from the kit.
-- **21, Roost's own work:** the chime also for the answer to "Check for updates" and once when a download is finished (`ui/Updates.kt`); and a version found by itself behind an open window is told as soon as that window is closed.
-- **22, waits for kit 44:** a preview of the theme in the panel of "Look and sound".
-- **Licence row, Roost may but doesn't have to:** one row "AndroidX and Jetpack Compose" instead of one for each part.
+- **21, Roost's own work, the chime is for news:**
+  - It also plays for the answer to "Check for updates", and once when a download is finished (`ui/Updates.kt`).
+  - A new version found by itself behind a window, the setup or the tour is told as soon as that is over. It only counts as told (`toldVersion`) once it was really on the screen.
+  - A message of the settings that comes while they aren't on the screen waits, and comes with its chime once when Paul is back there. Never a chime over a game or another app.
+  - Messages the table doesn't name: with an ember or a coal they chime in place of the sound of the press, never both. Without one they are silent right after a press ("Hearth sets this", "Still downloading")
+    and chime when they come later by themselves.
+  - The lockscreen stays as it is: its own messages, and the sound of the power button.
+- **22, waits for kit 44:** a preview of the theme in the panel of "Look and sound". All four sentences under it come from the kit and replace `THEMES_ABOUT`. While Hearth sets the theme, the panel keeps "Set in Hearth".
+- **Licences:** one row "AndroidX and Jetpack Compose" instead of one for each part. Its text names every part that is in it, with its owner, above the licence.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
