@@ -11,7 +11,7 @@
 - Settings that several apps have say the same in their second line.
 - "Licences" has one row for AndroidX and Jetpack Compose. It names every part.
 
-For developers: this version uses kit alpha, https://github.com/robsretroroom/firelight_kit/tree/0516fda
+For developers: this version uses kit alpha, https://github.com/robsretroroom/firelight_kit/tree/283e6b6
 
 ## 0.3.0-rc10
 **Firelight:** every screen compared with the guide, and the same words and windows as in the other apps.

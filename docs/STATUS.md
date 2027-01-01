@@ -5,19 +5,7 @@ Newest test version: **0.3.0-rc10**, [release](https://github.com/robsretroroom/
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-Paul's points after the big check (1 January 2027), with his later answers. Numbers and words: `mockups/README.md` of the kit's repository, on `main`. Its table counts before the pictures, and the guide before both.
-- **2, waits for kit 44:** the kit has one function that darkens an app's own accent on Light. Call it once, for Roost's own accent and for Hearth's too, because that comes only by its name. The colour Roost hands
-  over at the start of a game stays as the other apps know it: Hearth's as Hearth sent it, never darkened twice.
-- **19, waits for kit 44:** the second lines of the shared settings come from the kit.
-- **21, Roost's own work, the chime is for news:**
-  - It also plays for the answer to "Check for updates", and once when a download is finished (`ui/Updates.kt`).
-  - A new version found by itself behind a window, the setup or the tour is told as soon as that is over. It only counts as told (`toldVersion`) once it was really on the screen.
-  - A message of the settings that comes while they aren't on the screen waits, and comes with its chime once when Paul is back there. Never a chime over a game or another app.
-  - Messages the table doesn't name: with an ember or a coal they chime in place of the sound of the press, never both. Without one they are silent right after a press ("Hearth sets this", "Still downloading")
-    and chime when they come later by themselves.
-  - The lockscreen stays as it is: its own messages, and the sound of the power button.
-- **22, waits for kit 44:** a preview of the theme in the panel of "Look and sound". All four sentences under it come from the kit and replace `THEMES_ABOUT`. While Hearth sets the theme, the panel keeps "Set in Hearth".
-- **Licences:** one row "AndroidX and Jetpack Compose" instead of one for each part. Its text names every part that is in it, with its owner, above the licence.
+Nothing yet.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -38,7 +26,6 @@ Paul's points after the big check (1 January 2027), with his later answers. Numb
 
 ## Paul's decisions that stand neither in the guide nor in the code
 - How we check (1 January 2027): look at every screen to the end first. If something is cut off, overlaps or newly scrolls, stop once and show Paul everything together, with a proposal for each.
-- `docs/GUIDE-CHECK.md` stays until the guide chat's big check of all seven apps is done.
 - One lock of Roost's own, no PIN: he uses it without Android's lockscreen. Only a button combination, off at first. Styling Android's own PIN screen with LSPosed was offered and not wanted.
 - The rooster won over many other logos, among them a night owl. It sits small at the top left. While a game starts, its card is on the screen, not the logo.
 - Home and the recent apps do nothing while locked, **with or without** a combination, and there is no setting for it (until rc2 Home was a way out).
@@ -60,6 +47,9 @@ Paul's points after the big check (1 January 2027), with his later answers. Numb
 - `main` got the README and its picture on his word on 30 December 2026. Its links to code point to `firelight-kit`; with the full 0.3.0 they go back to relative ones.
 - Hearth's, Cauldron's and Skewer's half of "Hold to play" is built in their own chats. No message to them is wanted from here; what the guide needs goes through Paul to the guide chat.
 
+- "AndroidX and Jetpack Compose" keeps its name in "Licences", though the list beside the text cuts it on 16:9 (1 January 2027): it scrolls by with the focus, and stands whole at the right.
+- On a row that Hearth sets, A does nothing, makes no sound and has no hint. Only a finger is told (1 January 2027).
+
 ## Decided against, and why
 - A hold that goes on after Android's gestures took the finger away (Paul, 1 January 2027): the hold stops, as it does now. Roost must never open by itself when nobody may be holding it.
 - Drawn or moving fire on the lockscreen: the guide wants warmth, not flames, and nothing moves by itself. A sound on waking or for each press of a combination: others could listen.
@@ -74,12 +64,12 @@ Paul's points after the big check (1 January 2027), with his later answers. Numb
 - `Shots.cutout()` gives a picture test a real camera cutout. It sets it on the window too, because the kit asks the window itself where the camera is.
 - **The sound of the power button** (`OffSound.kt`) asks `dumpsys power` on a thread and in a root session of its own, so Magisk may report Roost twice after a start. An answer later than 1.5 seconds
   stays silent. `input keyevent KEYCODE_SLEEP` is not the power button, `KEYCODE_POWER` is. The emulator only goes off by itself with `stay_on_while_plugged_in` at 0.
-- The tests run in Claude's own workspace too (SDK 36, Gradle 8.11.1, about two minutes), but only where Google's servers can be reached. In the chat of rc8 to rc10 they were blocked (last tried on
-  1 January 2027), so GitHub built everything there. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
+- The tests run in Claude's own workspace too (SDK 36, Gradle 8.11.1, about two minutes), but only where Google's servers can be reached. Since 1 January 2027 they can (Paul allowed them). Where
+  `repo1.maven.org` is refused, `-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2` in `JAVA_TOOL_OPTIONS` gets Robolectric's Android from the same library. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
 - **Which app was open** (`WhichApp.kt`): one question before the lockscreen comes, and after a miss a second one beside everything that locks, in a third root session. Only a known app is kept while Roost
   stays locked. Roost's lockscreen is never an answer; its settings are one like any other app, but only the first time. No answer: no card and no X, and the log says why.
-- The kit's `FireSettingRow` keeps a tap for itself while it is locked. So since rc10 `Modifier.item` in `ui/Focus.kt` hears the tap before the row does ("Hearth sets this"). Kit 44 is to bring
-  `onLockedTap`: then this workaround goes.
+- **Messages** (`App.say`, `App.chime`): Roost's own window says with `onScreen` whether it is in front. While it isn't, messages wait in `App`, and a version found by itself waits in `Updates.untold` until nothing is
+  in the way (`App.free`). A press whose answer comes a moment later as a message calls `Sounds.answered()`, so only the chime is heard. What asks root first keeps the sound of the press, because that can take seconds.
 - Roost's texts don't follow Android's font size (guide). `FitTest.largeLettersChangeNothing` compares the pictures point for point, so there is no second set of them.
 - There is no Android here to run: only GitHub's emulator (320 × 640, slow, two to four times slower when many jobs run). Full check about 25 minutes, almost all of it the lockout test.
 - The real Home button exists there only through `uinput`. `UiAutomation` turns accessibility services off unless it gets `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`.

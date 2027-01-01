@@ -90,4 +90,8 @@ class ShotsLockTest : Shots() {
     @Test @Config(qualifiers = SQUARE) fun askNumbers() { keeper.combination.save(mine); lock("ask_numbers_43", s = { it.copy(words = false) }) { ask(it, 1) } }
     @Test @Config(qualifiers = SQUARE) fun wrongSquare() = wrong("_43"); @Test @Config(qualifiers = EVEN) fun wrongEven() = wrong("_square"); @Test @Config(qualifiers = PHONE) fun wrongPhone() = wrong("_phone")
     @Test @Config(qualifiers = SQUARE) fun askSquare() = asked("_43"); @Test @Config(qualifiers = EVEN) fun askEven() = asked("_square"); @Test @Config(qualifiers = PHONE) fun askPhone() = asked("_phone"); @Test @Config(qualifiers = PHONE_SIDE) fun askSide() = asked("_phone_side")
+    private fun shapes(end: String) { lock("lock_words_light$end", "Light") }
+    private fun shapesAmoled(end: String) { lock("lock_words_amoled$end", "AMOLED") }
+    @Test @Config(qualifiers = SQUARE) fun light43() = shapes("_43"); @Test @Config(qualifiers = EVEN) fun lightEven() = shapes("_square"); @Test @Config(qualifiers = PHONE) fun lightPhone() = shapes("_phone"); @Test @Config(qualifiers = PHONE_SIDE) fun lightSide() = shapes("_phone_side")
+    @Test @Config(qualifiers = SQUARE) fun amoled43() = shapesAmoled("_43"); @Test @Config(qualifiers = EVEN) fun amoledEven() = shapesAmoled("_square"); @Test @Config(qualifiers = PHONE) fun amoledPhone() = shapesAmoled("_phone"); @Test @Config(qualifiers = PHONE_SIDE) fun amoledSide() = shapesAmoled("_phone_side")
 }

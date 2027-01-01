@@ -110,12 +110,14 @@ abstract class Shots {
     @get:Rule(order = 0) val register = object : TestWatcher() { override fun starting(d: Description) { val a = RuntimeEnvironment.getApplication(); shadowOf(a.packageManager).addActivityIfNotPresent(ComponentName(a, ComponentActivity::class.java)) } }
     @get:Rule(order = 1) val rule = createComposeRule()
     val dir: File = Files.createTempDirectory("roost").toFile(); val device = PlayDevice(); val keeper by lazy { PlayKeeper(dir, device) }; val sounds = PlaySounds(); lateinit var app: App
+    /** Where the app does what takes a moment. Here that is at once, unless a test wants to wait. */
+    var io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined
     @Before fun english() { java.util.Locale.setDefault(java.util.Locale.US) }
     @After fun away() { dir.deleteRecursively() }
 
     /** With Hearth there: its look and its buttons, as it says them. */
     val hearth = HearthLink.Said("Dark", "Orange", "bottom", "A", 60)
-    fun make(s: (Settings) -> Settings = { it }): App { Store(dir).save(s(Settings(setupDone = true, tourDone = true, confirmLetter = "A", autoUpdate = false))); app = App(device, Store(dir), dir, keeper, Dispatchers.Unconfined, sounds = sounds, wallpaper = Wallpaper(File(dir, "wallpaper")) { f -> val b = android.graphics.BitmapFactory.decodeFile(f.path)!!; val (w, h) = Wallpaper.fit(b.width, b.height); Bitmap.createScaledBitmap(b, w, h, true) }); return app }
+    fun make(s: (Settings) -> Settings = { it }): App { Store(dir).save(s(Settings(setupDone = true, tourDone = true, confirmLetter = "A", autoUpdate = false))); app = App(device, Store(dir), dir, keeper, io, sounds = sounds, wallpaper = Wallpaper(File(dir, "wallpaper")) { f -> val b = android.graphics.BitmapFactory.decodeFile(f.path)!!; val (w, h) = Wallpaper.fit(b.width, b.height); Bitmap.createScaledBitmap(b, w, h, true) }); return app }
     fun open(s: (Settings) -> Settings = { it }, splash: Float? = null, before: (App) -> Unit = {}) { make(s); before(app); app.start(); app.back(); show { Root(app, splash) } }
     fun show(f: @androidx.compose.runtime.Composable () -> Unit) { rule.setContent { CompositionLocalProvider(LocalClock provides ("21:47" to 82), LocalNow provides NOW) { f() } }; settle() }
     fun settle(ms: Long = 300) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)); rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
