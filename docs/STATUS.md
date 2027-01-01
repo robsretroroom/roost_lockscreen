@@ -4,7 +4,8 @@ Newest test version: **0.3.0-rc9**, [release](https://github.com/robsretroroom/r
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-Nothing yet.
+- **A finger that Android's gestures take away** (phones with gestures, not the G2's buttons): could the hold go on, as the finger is still down? An idea from rc10's tests, in rc9 too. It touches the lock itself, so
+  it needs Paul's word and the lockout test.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -65,6 +66,8 @@ Nothing yet.
 - A force stop takes Roost's service out of Android's accessibility list and stops `BOOT_COMPLETED`: `Guard.settle()` puts everything back. The G2 force-stops an app when its card is closed.
 - Android writes down that an app runs again only after about ten seconds: a test that reboots at once finds it stopped. A frozen launcher's window takes every button: `on-android.sh` clears it.
 - `input keyevent KEYCODE_APP_SWITCH` can bring the recent apps seconds later on a slow emulator, in the middle of the next press: `DeviceTest.recents()` waits until they have come and gone.
-- The bottom edge belongs to Android's gestures: a finger on a hint can bring the launcher to the front. `Locker.backTo` brings the open app back.
+- The bottom edge belongs to Android's gestures: a finger on a hint can bring the launcher to the front. `Locker.backTo` brings the open app back. It can also take the lockscreen's focus in the
+  middle of a hold (seen once on 1 January 2027): the hold is dropped, Roost comes back half a second later, still locked, and the next hold works. Near the bar's upper edge a finger is out of that area:
+  `DeviceTest.p_everyWayToUnlock` holds there (eight of eight runs passed), `j_aFingerUnlocks` on the hint itself.
 - The tests' own Hearth and game are `androidTest/java/.../other/`: `FakeHearth` shows exactly what Hearth hands over (`call("last")`, the keys are in `LastGame.kt`).
 - With Claude's access GitHub's REST API works (`gh api`), GraphQL and the repository's settings don't. Libraries sometimes answer "too many requests": `tools/patient.sh` waits.
