@@ -15,8 +15,8 @@ Nothing yet.
 - From rc10: hold the hint with a finger near the bar's upper edge; Select while the combination is asked; the sound volume by finger and with "Cancel"; the next update after allowing "Install apps" (it should go
   on by itself); each permission's window in Settings, System.
 - From rc3, no answer yet: "Clear all" in the recent apps (Roost has to come back by itself); the real Home button while locked (does the G2 hand it to `HomeKeyService` at all?); the splash sound.
-- From rc4: hold X with the newest Hearth, Cauldron and Skewer: no gap, no jump, no flash. An older Hearth hands over no `card` and no `backgroundBlur`. Cauldron and Skewer with kit 40 say up to 600 ms
-  later that their card is there.
+- From rc4: hold X with the newest Hearth, Cauldron and Skewer: no gap, no jump, no flash. An older Hearth hands over no `card` and no `backgroundBlur`. Since kit 40 Cauldron and Skewer (both on kit 43
+  now) say up to 600 ms later that their card is there.
 - From rc5: the sound when the power button turns the screen off. Is it heard in full before the G2 sleeps, also over a game? Does it stay silent when the screen goes off by itself? The log (Settings, System)
   says each time what the G2 named as the reason.
 - From rc8: the last game. With a game open: "STILL RUNNING", and holding A goes back to it. From Hearth: the card with X, every time. If the card is missing, copy the log: it says why.
@@ -25,6 +25,8 @@ Nothing yet.
 - If the G2 keeps Home from the service: Home flashes nothing, Roost comes back to the front, and after unlocking the open app returns. LSPosed would be the next way (it is installed).
 
 ## Paul's decisions that stand neither in the guide nor in the code
+- How we check (1 January 2027): look at every screen to the end first. If something is cut off, overlaps or newly scrolls, stop once and show Paul everything together, with a proposal for each.
+- `docs/GUIDE-CHECK.md` stays until the guide chat's big check of all seven apps is done.
 - One lock of Roost's own, no PIN: he uses it without Android's lockscreen. Only a button combination, off at first. Styling Android's own PIN screen with LSPosed was offered and not wanted.
 - The rooster won over many other logos, among them a night owl. It sits small at the top left. While a game starts, its card is on the screen, not the logo.
 - Home and the recent apps do nothing while locked, **with or without** a combination, and there is no setting for it (until rc2 Home was a way out).
@@ -60,9 +62,12 @@ Nothing yet.
 - `Shots.cutout()` gives a picture test a real camera cutout. It sets it on the window too, because the kit asks the window itself where the camera is.
 - **The sound of the power button** (`OffSound.kt`) asks `dumpsys power` on a thread and in a root session of its own, so Magisk may report Roost twice after a start. An answer later than 1.5 seconds
   stays silent. `input keyevent KEYCODE_SLEEP` is not the power button, `KEYCODE_POWER` is. The emulator only goes off by itself with `stay_on_while_plugged_in` at 0.
-- The tests run in Claude's own workspace too (SDK 36, Gradle 8.11.1): about two minutes. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
+- The tests run in Claude's own workspace too (SDK 36, Gradle 8.11.1, about two minutes), but only where Google's servers can be reached. In the chat of rc8 to rc10 they were blocked (last tried on
+  1 January 2027), so GitHub built everything there. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
 - **Which app was open** (`WhichApp.kt`): one question before the lockscreen comes, and after a miss a second one beside everything that locks, in a third root session. Only a known app is kept while Roost
   stays locked. Roost's lockscreen is never an answer; its settings are one like any other app, but only the first time. No answer: no card and no X, and the log says why.
+- The kit's `FireSettingRow` keeps a tap for itself while it is locked. So since rc10 `Modifier.item` in `ui/Focus.kt` hears the tap before the row does ("Hearth sets this"). Kit 44 is to bring
+  `onLockedTap`: then this workaround goes.
 - Roost's texts don't follow Android's font size (guide). `FitTest.largeLettersChangeNothing` compares the pictures point for point, so there is no second set of them.
 - There is no Android here to run: only GitHub's emulator (320 × 640, slow, two to four times slower when many jobs run). Full check about 25 minutes, almost all of it the lockout test.
 - The real Home button exists there only through `uinput`. `UiAutomation` turns accessibility services off unless it gets `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`.
