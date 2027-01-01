@@ -1,6 +1,6 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc9**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc9), its commit is the head of the branch `release-0.3.0-rc9`, **kit 42** (`cbb11ad`).
+Newest test version: **0.3.0-rc10**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc10), its commit is the head of the branch `release-0.3.0-rc10`, **kit 43** (`e81ab4d`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
@@ -12,6 +12,8 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
   the log (Settings, System) *before* he restarts. Since rc2 Roost checks after unlocking whether the buttons reach the open app, and the log names the controllers Android sees.
 
 ## What only Paul can try, on the G2
+- From rc10: hold the hint with a finger near the bar's upper edge; Select while the combination is asked; the sound volume by finger and with "Cancel"; the next update after allowing "Install apps" (it should go
+  on by itself); each permission's window in Settings, System.
 - From rc3, no answer yet: "Clear all" in the recent apps (Roost has to come back by itself); the real Home button while locked (does the G2 hand it to `HomeKeyService` at all?); the splash sound.
 - From rc4: hold X with the newest Hearth, Cauldron and Skewer: no gap, no jump, no flash. An older Hearth hands over no `card` and no `backgroundBlur`. Cauldron and Skewer with kit 40 say up to 600 ms
   later that their card is there.
