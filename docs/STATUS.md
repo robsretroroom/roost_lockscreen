@@ -3,13 +3,6 @@
 Newest test version: **0.3.0-rc9**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc9), its commit is the head of the branch `release-0.3.0-rc9`, **kit 42** (`cbb11ad`).
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
-## 0.3.0-rc10 is built and tested, and not released: it waits for Paul
-His order of 1 January 2027 (kit 43, `e81ab4d`, and his answers to `docs/GUIDE-CHECK.md`) is done. Every test passed on `8b35080`. After that only `NOTICE.md` (the smaller libraries) and a shorter sentence on
-the crash page changed: both still have to go through the whole check.
-- **His decision is missing:** on 4:3 and square the card "Your combination" on the lockscreen is cut off below the embers, so "That was not it" and "Forgot your combination?" can't be seen (`ask_wrong_43`,
-  `ask_forgotten_square`). Older than rc10, found because these shapes have pictures now. Proposal: while it asks, the large clock makes room there, and the exact time stays in the header.
-- After that: the whole check, the new pictures into `docs/firelight-pictures` (`window_crash` goes, `crash_*` replace it), then the release.
-
 ## The list for the next version (build only on "start")
 Nothing yet.
 
@@ -41,7 +34,8 @@ Nothing yet.
 - "Combination" is the name of the page and its tab; the window, the setup and the tour keep their words.
 - From his order for rc10, where it replaced something older: tour card 2 on 4:3 and square stands below its item at 400 wide; the setup's card "Android's lockscreen" is gone, its sentence stands in the step's text;
   a line that is only read has no hint and no message; a message that says what to do stays 5 seconds whatever its length. Without any controller a combination can be removed without entering it.
-- "About this setting" is 244 wide: not wider, and no smaller letters. Its texts for `home`, `none` and `root` are Paul's word for word.
+- "About this setting" is 244 wide: not wider, and no smaller letters. Its texts for `home` and `root` are Paul's word for word; `none` too, without its half about the last game since rc10.
+- On 4:3 and square the large clock makes room while the lockscreen asks for the combination, and the header says the exact time (1 January 2027). Before, "That was not it" and "Forgot your combination?" were cut off.
 - Large letters: a test that Android's font size changes nothing is enough, no second set of pictures.
 - The old branch `check-rc5` was only for repeating `DeviceTest` and has a changed workflow: never merge it. Its last run is read, so Paul can delete it; Claude can't delete branches.
 - Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; there is nothing to do here.
