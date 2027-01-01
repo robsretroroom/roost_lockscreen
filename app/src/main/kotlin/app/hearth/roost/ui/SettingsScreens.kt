@@ -57,7 +57,7 @@ fun App.settingsPages(): List<SetPage> {
         SetRow("forgot", "If you forget it", "After five wrong tries a clock starts. After ten minutes with the screen on, Roost unlocks and removes the combination.", "Roost opens after ten minutes", read = true, opens = false),
         SetRow("home", "Home and recent apps", "While Roost is locked, Home, recent apps and notifications do nothing, combination or not. The power menu always works, a restart frees all.", "They do nothing until you unlock", read = true, opens = false),
     ))
-    val hearthRows = if (!link.there) listOf(SetRow("none", "Hearth is not on this device", "Hearth is the launcher of the Firelight family. With it on the device, Roost can take over its look, buttons and volume, and show your last game.", "Roost works without it", head = "Hearth", read = true, opens = false)) else listOf(
+    val hearthRows = if (!link.there) listOf(SetRow("none", "Hearth is not on this device", "Hearth is the launcher of the Firelight family. With it on the device, Roost can take over its look, buttons and volume.", "Roost works without it", head = "Hearth", read = true, opens = false)) else listOf(
         flip("match", "Match Hearth", "Look and volume from Hearth", "While this is on, theme, accent colour, sound volume and background blur are set in Hearth. Roost’s own choices stay saved.", s.matchHearth, "Hearth") { v -> change { it.copy(matchHearth = v) }; link.applySound(); loadPicture() },
         flip("layout", "Use Hearth’s button layout", "The same button confirms in both", "The button that confirms in Hearth confirms here too, with the letter that is printed on it.", s.hearthButtons) { v -> change { it.copy(hearthButtons = v) } },
     )

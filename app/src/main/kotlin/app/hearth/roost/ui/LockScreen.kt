@@ -49,6 +49,8 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
     val go = glide.value; val rest = (1f - go * 1.6f).coerceIn(0f, 1f)
     val now = LocalNow.current ?: produceState(app.device.now()) { while (true) { value = app.device.now(); delay(1000 - value % 1000 + 20) } }.value
     val battery = LocalClock.current?.second ?: produceState(app.device.battery()) { while (true) { delay(20_000); value = app.device.battery() } }.value
+    // on 4:3 and square the clock and the whole card of the combination don't fit below each other: while it asks, the clock makes room, and the header says the exact time
+    val room = app.narrow && !app.upright && m.phase == Phase.COMBINATION
     val (h, min) = Words.of(now); val h24 = app.device.h24(); val words = app.s.words
 
     // the card has arrived: from here on exactly the picture Cauldron and Skewer go on with
@@ -66,7 +68,7 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
         Column(Modifier.fillMaxSize().pointerInput(m) { awaitPointerEventScope { while (true) { if (awaitPointerEvent(PointerEventPass.Final).changes.none { it.pressed }) m.release(FINGER) } } }.onSizeChanged { all = it }.then(if (app.upright) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier.fireClearOfCamera())) {
             FireHeader(Modifier.alpha(rest), side = app.side, right = {
                 // in numbers the clock itself says the exact time
-                if (words) FireStatus(Words.clock(now, h24), battery, pal) else if (battery != null) Txt("$battery%", FireType.BODY, pal.sub)
+                if (words || room) FireStatus(Words.clock(now, h24), battery, pal) else if (battery != null) Txt("$battery%", FireType.BODY, pal.sub)
             }) { FireRoosterMark(FireRooster.waking(e), pal, 40.dp, label = "Roost"); Spacer(Modifier.weight(1f)) }
             val clock = @Composable { FireClock(Words.day(now), if (words) Words.time(h, min) else listOf(Words.numbers(h, min, h24)), words, pal, Modifier.alpha(rest).testTag("clock"), app.narrow) }
             val beside = @Composable { if (m.phase == Phase.COMBINATION) Ask(app, m) else m.card?.let { g ->
@@ -74,7 +76,7 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
                     // into the middle of the whole screen, without a new layout
                     translationX = (all.width / 2f - card.center.x) * go; translationY = (all.height / 2f - card.center.y) * go
                     val s = 1f + (FireGameCardSpec.STARTING_SCALE - 1f) * go; scaleX = s; scaleY = s }, a, stillRunning = m.stillRunning) } }
-            if (app.narrow) Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = app.side).padding(bottom = FireSpec.EDGE), Arrangement.spacedBy(FireSpec.GAP, Alignment.Bottom)) { clock(); beside() }
+            if (app.narrow) Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = app.side).padding(bottom = FireSpec.EDGE), Arrangement.spacedBy(FireSpec.GAP, Alignment.Bottom)) { if (!room) clock(); beside() }
             else Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = app.side).padding(bottom = FireSpec.EDGE), Arrangement.SpaceBetween, Alignment.Bottom) { clock(); beside() }
             Bar(app, m, Modifier.alpha(rest), uptime)
         }

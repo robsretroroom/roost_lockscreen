@@ -86,6 +86,8 @@ class ShotsLockTest : Shots() {
     private fun forgotten(end: String) { keeper.combination.save(mine); lock("ask_forgotten$end", wrong = 6, left = 581_000) { ask(it, 1) } }
     private fun wrong(end: String) { keeper.combination.save(mine); lock("ask_wrong$end") { x -> ask(x, 0); repeat(5) { w.time += 10; x.press(Place.UP, null, w.time); x.release(Place.UP) } } }
     @Test @Config(qualifiers = SQUARE) fun forgottenSquare() = forgotten("_43"); @Test @Config(qualifiers = EVEN) fun forgottenEven() = forgotten("_square"); @Test @Config(qualifiers = PHONE) fun forgottenPhone() = forgotten("_phone"); @Test @Config(qualifiers = PHONE_SIDE) fun forgottenSide() = forgotten("_phone_side")
+    /** With numbers for the time the header says it while the clock makes room. */
+    @Test @Config(qualifiers = SQUARE) fun askNumbers() { keeper.combination.save(mine); lock("ask_numbers_43", s = { it.copy(words = false) }) { ask(it, 1) } }
     @Test @Config(qualifiers = SQUARE) fun wrongSquare() = wrong("_43"); @Test @Config(qualifiers = EVEN) fun wrongEven() = wrong("_square"); @Test @Config(qualifiers = PHONE) fun wrongPhone() = wrong("_phone")
     @Test @Config(qualifiers = SQUARE) fun askSquare() = asked("_43"); @Test @Config(qualifiers = EVEN) fun askEven() = asked("_square"); @Test @Config(qualifiers = PHONE) fun askPhone() = asked("_phone"); @Test @Config(qualifiers = PHONE_SIDE) fun askSide() = asked("_phone_side")
 }
