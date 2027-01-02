@@ -154,6 +154,7 @@ for HALF in "${HALVES[@]}"; do MODE="$HALF a combination"; RAN=()
   if [ "$MODE" = "with a combination" ]; then pad 1300 304; sleep 1; on LockActivity && say "ok: it asks" || fail "it opened without the combination"; pad 80 310 311 311 311; sleep 1; on LockActivity && say "ok: a wrong one doesn't open" || fail "a wrong one opened it"; pad 80 310 311 311 310; else pad 1300 304; fi
   waitfor "unlocked, back where it was" 6 settings; usable "after unlocking"
 
+  step "killed"; fresh; lock; measured 'kill -9 $P' "Roost is killed"; usable "after it was killed"
   step "it hangs, and so does its Home service"; fresh; lock; measured 'kill -STOP $P' "Roost hangs"; usable "after it hung"
   waitfor "Roost is back by itself" 40 running; stateon && say "ok: one time is forgiven" || fail "it turned itself off after one time"
   step "root is gone"; fresh; lock; measured 'pkill -f "[n]c -s 127.0.0.1 -p 5577"; pkill -f "[n]c 127.0.0.1 5577"' "root goes"; usable "without root"; stateon && fail "it is still on without root" || say "ok: it turned itself off"

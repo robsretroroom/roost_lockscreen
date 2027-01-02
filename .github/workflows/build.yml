@@ -155,7 +155,7 @@ jobs:
     strategy:
       fail-fast: false
       # tests: DeviceTest and two restarts. lockout: Roost killed, hanging, without root and force-stopped, tools/lockout-test.sh, its two halves at the same time
-      matrix: { part: [lockout-nonsense, lockout-with] }
+      matrix: { part: [tests, lockout-without, lockout-with] }
     # What has really passed, one by one: "complete" wants to see all three
     outputs: { tests: "${{ steps.passed.outputs.tests }}", without: "${{ steps.passed.outputs.without }}", with: "${{ steps.passed.outputs.with }}" }
     steps:

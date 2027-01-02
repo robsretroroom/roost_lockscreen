@@ -6,7 +6,6 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 
 ## The list for the next version (build only on "start")
 - Look at the first release that skips the tests because they passed on `firelight-kit` before (since `3172722`): `tested`, `app` and `release` run, `pictures` and `device` are skipped. Only tried outside GitHub so far.
-- To ask Paul: the full check still takes 24 minutes, all of it `tools/lockout-test.sh`. Its steps could be split over two or three machines, each step once. The pictures take 4 minutes, the real Android 11.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -84,6 +83,7 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - `input keyevent KEYCODE_APP_SWITCH` can bring the recent apps seconds later on a slow emulator, in the middle of the next press: `DeviceTest.recents()` waits until they have come and gone.
 - **The picture at the start of a game** (lockout test): the stand-in game notes when it reports its card (`FakeGame`, on the clock of `/proc/uptime`), and the picture never goes before that note, or the step fails. In the step
   with two seconds it goes at most 1000 ms after it (556 to 638 in sixteen tries on 1 January 2027). Before, only the whole time was measured, and GitHub's machines differ too much for that.
+- The lockout test runs in two halves on two machines. Each has to go through the 18 `SITUATIONS` its script names, and the job `complete` wants to see every part: a missing one fails the run, so no release can rely on it.
 - The lockout test clears a frozen launcher away only before Roost ever starts, and says so. Later a frozen window is a failure.
 - The bottom edge belongs to Android's gestures: a finger on a hint can bring the launcher to the front. `Locker.backTo` brings the open app back. It can also take the lockscreen's focus in the
   middle of a hold (seen once on 1 January 2027): the hold is dropped, Roost comes back half a second later, still locked, and the next hold works. Near the bar's upper edge a finger is out of that area:
