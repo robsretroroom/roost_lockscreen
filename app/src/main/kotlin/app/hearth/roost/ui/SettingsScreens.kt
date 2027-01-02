@@ -72,7 +72,7 @@ fun App.settingsPages(): List<SetPage> {
     val controls = SetPage("Controls", null, listOf(
         SetRow("pad", "Controller", "Shows button hints or touch buttons on a narrow screen. On a wide screen the hints always stay.", "Shows button hints or touch buttons", value = listOf("Auto", "On", "Off")[s.controller.coerceIn(0, 2)], head = "Buttons") { show(Choose(this, "Controller", listOf("Auto", "On", "Off"), s.controller) { i -> change { it.copy(controller = i) } }) },
         SetRow("buttons", FireSettingWords.LAYOUT, if (hearthSetsButtons) fromHearth("Use Hearth’s button layout", "the buttons come") else "Which button confirms. The other one goes back. The letters are those printed on your buttons.", FireSettingWords.LAYOUT_SUB, value = if (hearthSetsButtons) "Set in Hearth" else letters.value, locked = hearthSetsButtons, press = if (hearthSetsButtons) locked() else ({ val a = letters; val both = listOf(a.printed("A") to false, a.printed("B") to true).sortedBy { it.first }; show(Choose(this, FireSettingWords.LAYOUT, both.map { "${it.first} confirms" }, both.indexOfFirst { it.second == s.confirmIsB }) { i -> val b = both[i]; change { it.copy(confirmIsB = b.second, confirmLetter = if (it.confirmLetter.isEmpty()) "" else b.first) } }) })),
-        SetRow("learn", "Learn the confirm button", if (hearthSetsButtons) fromHearth("Use Hearth’s button layout", "the buttons come") else "Press the button you want to confirm with, then say which letter is printed on it.", locked = hearthSetsButtons, press = if (hearthSetsButtons) locked() else ({ show(LearnWindow(this)) })),
+        SetRow("learn", FireSettingWords.LEARN, if (hearthSetsButtons) fromHearth("Use Hearth’s button layout", "the buttons come") else "Press the button you want to confirm with, then say which letter is printed on it.", if (hearthSetsButtons) null else FireSettingWords.LEARN_SUB, locked = hearthSetsButtons, press = if (hearthSetsButtons) locked() else ({ show(LearnWindow(this)) })),
         SetRow("letter", FireSettingWords.LETTER, if (hearthSetsButtons && s.hearthLetter.isNotEmpty()) fromHearth("Use Hearth’s button layout", "the letter comes") else "The letter printed on the button that confirms. Every hint then shows what you see on your controller.", FireSettingWords.LETTER_SUB, value = if (hearthSetsButtons && s.hearthLetter.isNotEmpty()) "Set in Hearth" else letters.confirm, locked = hearthSetsButtons && s.hearthLetter.isNotEmpty(), press = if (hearthSetsButtons && s.hearthLetter.isNotEmpty()) locked() else ({ askLetter() })),
     ))
     fun allowed(b: Boolean) = if (b) "Allowed" else "Not allowed"
@@ -180,6 +180,7 @@ class SettingsHome(app: App) : Layer(app, "card:${app.lastPage}") {
     override fun exists(id: String) = id.startsWith("card:") && id.drop(5).toInt() in 0..5; override fun home() = "card:${app.lastPage}"
     override val hints get() = listOf(Hint(Btn.A, "Open"), Hint(Btn.L1, "Page", Btn.R1), Hint(Btn.B, "Back"))
     override fun press(id: String) = app.open(SettingsPage(app, id.drop(5).toInt()))
+    override val leaves get() = true
     override fun back(): Boolean { app.device.leave(); return true }
     override fun button(b: Btn): Boolean { if (b != Btn.L1 && b != Btn.R1) return false; app.open(SettingsPage(app, app.lastPage)); return true }
     /** The kit's cards in the kit's grid. Roost opens on its settings, so its logo stands in the header in place of a button back, which the kit's own page has no room for. */
@@ -189,10 +190,11 @@ class SettingsHome(app: App) : Layer(app, "card:${app.lastPage}") {
         Column(Modifier.fillMaxSize().then(if (app.upright) Modifier else Modifier.fireClearOfCamera())) { Strip()
             FireHeader(side = app.side, right = { Clock() }) { FireBrand(FireApp.Roost, "Settings", pal) }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { val columns = if (maxWidth >= FireSettingsHomeSpec.WIDE) 3 else 2
-                LaunchedEffect(focus.at, grid.maxValue, tour, columns) { val i = focus.at.drop(5).toIntOrNull() ?: return@LaunchedEffect; val r = i / columns
-                    val to = if (tour) with(d) { (FireSpec.EDGE * 2 + FireSettingsHomeSpec.CARD_HEIGHT * (r + 1) + FireSpec.GAP * r).roundToPx() - grid.viewportSize }.coerceIn(0, grid.maxValue) else if (r == 0) 0 else if (r == cards.lastIndex / columns) grid.maxValue else grid.maxValue / 2; if (app.animate) grid.animateScrollTo(to) else grid.scrollTo(to) }
+                val high = fireCardHeight(cards, (maxWidth - app.side * 2 - FireSpec.GAP * (columns - 1)) / columns)
+                LaunchedEffect(focus.at, grid.maxValue, tour, columns, high) { val i = focus.at.drop(5).toIntOrNull() ?: return@LaunchedEffect; val r = i / columns
+                    val to = if (tour) with(d) { (FireSpec.EDGE * 2 + high * (r + 1) + FireSpec.GAP * r).roundToPx() - grid.viewportSize }.coerceIn(0, grid.maxValue) else if (r == 0) 0 else if (r == cards.lastIndex / columns) grid.maxValue else grid.maxValue / 2; if (app.animate) grid.animateScrollTo(to) else grid.scrollTo(to) }
                 Column(Modifier.fillMaxSize().fireBarFade().verticalScroll(grid).padding(horizontal = app.side, vertical = FireSpec.EDGE), Arrangement.spacedBy(FireSpec.GAP)) {
-                    cards.chunked(columns).forEachIndexed { r, row -> Row(Modifier.fillMaxWidth().height(FireSettingsHomeSpec.CARD_HEIGHT), Arrangement.spacedBy(FireSpec.GAP)) {
+                    cards.chunked(columns).forEachIndexed { r, row -> Row(Modifier.fillMaxWidth().height(high), Arrangement.spacedBy(FireSpec.GAP)) {
                         row.forEachIndexed { c, x -> val id = "card:${r * columns + c}"; FireCard(x, pal, lit(id), Modifier.item(this@SettingsHome, id).weight(1f).fillMaxSize(), app.animate) } } } } }
             if (app.showsHints) HintBar(this@SettingsHome, hintsOf(this@SettingsHome)) } }
 }

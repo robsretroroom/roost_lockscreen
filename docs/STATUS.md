@@ -5,13 +5,7 @@ Newest test version: **0.3.0-rc31**, [release](https://github.com/robsretroroom/
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-**0.3.0-rc32 with kit beta** (`19a7400`, 45 in the code), versionCode 12. Everything stands in [`rounds/rc32.md`](https://github.com/robsretroroom/firelight_kit/blob/main/rounds/rc32.md): "For every app" and "Roost". Read it again before building. For Roost that is:
-- **Closing with B:** `MainActivity` acts when B goes down. The first page of the settings and the first step of the setup (`device.leave()`) leave only when B is let go, if it went down in Roost on that same page. A press that
-  Android cancels, or that is still going on when Roost goes to the back, closes nothing. Test both halves. B is the button that means "back", so A with Hearth's or the user's other layout, and Escape.
-- **"Learn the confirm button":** `FireSettingWords.LEARN` and `LEARN_SUB`; where Hearth sets the buttons the row stays as it is.
-- **`fireCardHeight`** for the rows of the first page and for its scrolling during the tour.
-- Nothing to do for the bar behind a window (the dimmed layer already covers it), a menu that moves, and "See-through menus".
-- Tried in a copy on 2 January 2027 with the kit and the learn row: all 449 tests passed, only the 15 pictures of "Controls" changed.
+Nothing yet.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -19,7 +13,7 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 
 ## What only Paul can try, on the G2
 - From rc31: the accent on Light on the real screen, and the preview of each theme. The chime for "Check for updates" and for a finished download; go to another app while it loads: silent there, one chime back in Roost.
-  With Match Hearth on, tap a locked row: the message, no sound. Turning Roost on or off and asking for root make the sound of the press and chime when the answer comes: is that good, or too much?
+  With Match Hearth on, tap a locked row: the message, no sound.
 - From rc10: hold the hint with a finger near the bar's upper edge; Select while the combination is asked; the sound volume by finger and with "Cancel"; the next update after allowing "Install apps" (it should go
   on by itself); each permission's window in Settings, System.
 - From rc3, no answer yet: "Clear all" in the recent apps (Roost has to come back by itself); the real Home button while locked (does the G2 hand it to `HomeKeyService` at all?); the splash sound.
@@ -56,6 +50,7 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 - Hearth's, Cauldron's and Skewer's half of "Hold to play" is built in their own chats. No message to them is wanted from here; what the guide needs goes through Paul to the guide chat.
 
 - "AndroidX and Jetpack Compose" keeps its name in "Licences", though the list beside the text cuts it on 16:9 (1 January 2027): it scrolls by with the focus, and stands whole at the right.
+- Turning Roost on or off and asking for root make the sound of the press, and chime when the answer comes: that stays (2 January 2027).
 - On a row that Hearth sets, A does nothing, makes no sound and has no hint. Only a finger is told (1 January 2027).
 
 ## Decided against, and why
@@ -78,6 +73,7 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
   stays locked. Roost's lockscreen is never an answer; its settings are one like any other app, but only the first time. No answer: no card and no X, and the log says why.
 - **Messages** (`App.say`, `App.chime`): Roost's own window says with `onScreen` whether it is in front. While it isn't, messages wait in `App`, and a version found by itself waits in `Updates.untold` until nothing is
   in the way (`App.free`). A press whose answer comes a moment later as a message calls `Sounds.answered()`, so only the chime is heard. What asks root first keeps the sound of the press, because that can take seconds.
+- **B that closes Roost** (`Leaving` in `Keys.kt`): a page whose `back()` takes Roost off the screen says so with `leaves`; B then acts when it is let go. Everything else still acts when a button goes down.
 - Roost's texts don't follow Android's font size (guide). `FitTest.largeLettersChangeNothing` compares the pictures point for point, so there is no second set of them.
 - There is no Android here to run: only GitHub's emulator (320 × 640, slow, two to four times slower when many jobs run). Full check about 25 minutes, almost all of it the lockout test.
 - The real Home button exists there only through `uinput`. `UiAutomation` turns accessibility services off unless it gets `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`.

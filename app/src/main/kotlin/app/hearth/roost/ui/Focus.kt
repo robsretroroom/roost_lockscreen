@@ -123,6 +123,8 @@ abstract class Layer(val app: App, first: String = "") {
     open fun hold(id: String) {}
     /** Every other button. True when it did something. */
     open fun button(b: Btn): Boolean = false
+    /** B here takes Roost off the screen: that waits until it is let go ([Leaving]). */
+    open val leaves: Boolean get() = false
     /** B and Android's back. False: nothing to go back to here. */
     open fun back(): Boolean { app.close(this); return true }
     /** Called when something changed: brings the focus back to something that exists. */

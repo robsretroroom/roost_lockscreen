@@ -46,6 +46,7 @@ class SetupScreen(app: App) : Layer(app, "") {
         Step.READY -> if (worked) "done" else todo.firstOrNull() ?: "try"
     }
     private fun go(d: Int) { step = Step.entries[(step.ordinal + d).coerceIn(0, 3)]; if (!again) app.change { it.copy(setupStep = step.ordinal) }; scroll.dispatchRawDelta(-100_000f); focus.at = home() }
+    override val leaves get() = step == Step.WELCOME && !again
     override fun back(): Boolean { if (step != Step.WELCOME) { go(-1); return true }; if (again) { app.close(this); return true }; app.device.leave(); return true }
 
     override fun press(id: String) { when (id) {

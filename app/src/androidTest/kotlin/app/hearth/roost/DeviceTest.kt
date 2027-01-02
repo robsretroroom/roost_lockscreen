@@ -160,6 +160,19 @@ class DeviceTest {
         for ((code, source) in listOf(KeyEvent.KEYCODE_BUTTON_B to InputDevice.SOURCE_GAMEPAD, KeyEvent.KEYCODE_BACK to InputDevice.SOURCE_KEYBOARD)) { openOther(); app.main.post { app.app.goHome() }; ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); until("Roost's own page") { sh("dumpsys window displays | grep mCurrentFocus=").text.contains("MainActivity") }; Thread.sleep(1500); ins.runOnMainSync { app.app.open(SettingsPage(app.app, 4)) }; Thread.sleep(700)
             back(code, source); assertTrue("$code: back on the cards", app.app.top is SettingsHome); assertEquals("card:4", app.app.top!!.focus.at); assertEquals(ctx.packageName, front()); back(code, source); until("$code: closed at once") { front() != ctx.packageName }; assertTrue("without a question", app.app.overlays.isEmpty()) } }
 
+    /** The first page closes when B is let go, and only for a press that began there: the app behind it never gets half of one. */
+    @Test fun q_bLeavesWhenItIsLetGo() { var t = 0L
+        fun event(a: Int, code: Int, flags: Int = 0) = KeyEvent(t, SystemClock.uptimeMillis(), a, code, 0, 0, 0, 0, KeyEvent.FLAG_FROM_SYSTEM or flags, InputDevice.SOURCE_GAMEPAD)
+        fun real(a: Int, code: Int) { if (a == KeyEvent.ACTION_DOWN) t = SystemClock.uptimeMillis(); ui.injectInputEvent(event(a, code), true); Thread.sleep(700) }
+        // straight to the window: Android itself never sends half a press on demand
+        fun direct(a: Int, code: Int, flags: Int = 0) { ins.runOnMainSync { app.device.window!!.dispatchKeyEvent(event(a, code, flags)) }; Thread.sleep(700) }
+        fun here(what: String) { Thread.sleep(700); assertEquals(what, ctx.packageName, front()) }
+        fun show() { openOther(); ins.runOnMainSync { app.app.goHome() }; ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); until("Roost's own page") { sh("dumpsys window displays | grep mCurrentFocus=").text.contains("MainActivity") }; Thread.sleep(1500) }
+        val b = KeyEvent.KEYCODE_BUTTON_B; val before = app.app.s
+        try { for (code in listOf(b, KeyEvent.KEYCODE_BUTTON_A)) { ins.runOnMainSync { app.app.change { it.copy(confirmIsB = code != b) } }; show(); real(KeyEvent.ACTION_DOWN, code); here("$code is still down"); real(KeyEvent.ACTION_UP, code); until("$code was let go") { front() != ctx.packageName } }
+            ins.runOnMainSync { app.app.change { it.copy(confirmIsB = false) } }; show(); direct(KeyEvent.ACTION_UP, b); here("it went down somewhere else"); direct(KeyEvent.ACTION_DOWN, b); direct(KeyEvent.ACTION_UP, b, KeyEvent.FLAG_CANCELED); here("Android cancelled it")
+            direct(KeyEvent.ACTION_DOWN, b); openOther(); ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); until("back in Roost") { front() == ctx.packageName }; Thread.sleep(1500); direct(KeyEvent.ACTION_UP, b); here("another app came in between") } finally { ins.runOnMainSync { app.app.change { before } } } }
+
     @Test fun h_theSettingsOpen() { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); until("Roost's own page") { front() == ctx.packageName }; Thread.sleep(1500); assertEquals(ctx.packageName, front()) }
 
     /** Every way to unlock, and that none of them leaves anything stuck: a finger and a combination, back with Select and with a finger, wrong, right, and held A without one. */

@@ -4,7 +4,22 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import app.hearth.roost.guard.Place
+import app.hearth.roost.ui.App
+import app.hearth.roost.ui.Btn
+import app.hearth.roost.ui.Layer
 import kotlin.math.abs
+
+/**
+ * Roost closes when B is let go, not when it goes down: else the app behind it would get the rest of the press and take it for one of its own. Only a press that began on the page that closes
+ * counts. One that Android cancels, or that goes on while something else comes to the front, closes nothing.
+ */
+class Leaving(private val app: App) {
+    private var on: Layer? = null; private var key = 0
+    /** B goes down. True: nothing happens before it is let go. */
+    fun down(code: Int): Boolean { on = app.top?.takeIf { it.leaves && !app.splash }; key = code; return on != null }
+    fun up(code: Int, canceled: Boolean) { val l = on ?: return; if (code != key) return; on = null; if (!canceled && app.top === l && l.leaves && !app.splash) app.press(Btn.B) }
+    fun forget() { on = null }
+}
 
 /** The controller's buttons by their place, whichever way the device sends them: as keys, the D-pad as a small stick, L2 and R2 as triggers. */
 class Keys(private val down: (Place, Long) -> Unit, private val up: (Place) -> Unit) {

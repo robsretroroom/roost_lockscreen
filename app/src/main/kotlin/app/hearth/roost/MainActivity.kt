@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() { super.onResume(); app.onScreen(true); (application as RoostApp).recents(); app.stillAndroid = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f; app.link.ask(applicationContext); app.back() }
     /** From here on something else is in front: another app, Android's page or the lockscreen. */
-    override fun onPause() { super.onPause(); app.onScreen(false) }
+    override fun onPause() { super.onPause(); leaving.forget(); app.onScreen(false) }
     override fun onDestroy() { if (device.window === this) { device.window = null; device.askNotes = null; device.pick = null }; super.onDestroy() }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) app.touched = true; return super.dispatchTouchEvent(e) }
@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         FireController.onKey(e)
         val c = e.keyCode; val down = e.action == KeyEvent.ACTION_DOWN; val first = e.repeatCount == 0
+        if (e.action == KeyEvent.ACTION_UP) leaving.up(c, e.isCanceled)
         val learn = app.learning
         if (learn != null && (c == KeyEvent.KEYCODE_BUTTON_A || c == KeyEvent.KEYCODE_BUTTON_B)) { if (down && first) { app.touched = false; learn(c == KeyEvent.KEYCODE_BUTTON_B) }; return true }
         // the combination takes every button by its place; Start ends it
@@ -78,11 +79,13 @@ class MainActivity : ComponentActivity() {
         if (b == null) return super.dispatchKeyEvent(e)
         when {
             b == Btn.A -> if (down && first) { app.touched = false; app.press(b) }
+            b == Btn.B -> if (down && first && !leaving.down(c)) app.press(b)
             b.isDir -> if (down) app.press(b, !first)
             down && first -> if (b != Btn.L2 && b != Btn.R2 || !pulled) app.press(b)
         }
         return true
     }
+    private val leaving by lazy { Leaving(app) }
     /** The buttons by their place, while a combination is entered. */
     private val places = Keys({ p, _ -> app.entering?.invoke(p) }, { p -> app.letGo?.invoke(p) })
 

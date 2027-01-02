@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0-rc32
+**Firelight:** one press of B never does something in two apps.
+
+- Fixed: closing Roost with B could take Hearth from "Apps" to its Home. Roost closes when you let go of B, not when you press it.
+- "Learn the confirm button" says in its second line what to do.
+
+For developers: this version uses kit beta, https://github.com/robsretroroom/firelight_kit/tree/d27003c
+
 ## 0.3.0-rc31
 **Firelight:** a preview of each theme, and the same accent on Light as in the other apps. From now on a test version has the same number in all seven apps, so rc11 to rc30 don't exist.
 
