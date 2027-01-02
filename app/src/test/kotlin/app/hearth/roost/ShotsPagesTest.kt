@@ -74,7 +74,7 @@ class ShotsPagesTest : Shots() {
     @Test @Config(qualifiers = SMALL) fun tourSmall() = tourFits("small", 4..5)
     @Test fun tourLight() { open({ it.copy(tourDone = false, theme = "Light") }); press(Btn.A); shot("tour2_light") }
     @Test fun windows() { open(); on { it.show(it.pinQuestion()) }; shot("window_pin"); on { it.closeAll(); it.show(CombinationWindow(it, CombinationWindow.Job.SET)); it.tap(Place.UP); it.tap(Place.UP) }; shot("window_combination"); on { repeat(3) { _ -> it.tap(Place.UP) } }; shot("window_combination_confirm"); on { it.entering!!(null); repeat(5) { _ -> it.tap(Place.UP) } }; shot("window_combination_again"); on { it.entering = null; it.closeAll(); it.show(ChangesWindow(it, it.changesText()!!)) }; shot("window_changes"); on { it.closeAll(); it.show(AboutWindow(it)) }; shot("window_about"); on { it.closeAll(); it.updates.fetch = { NEW }; it.updates.check(true); it.updates.pressed() }; shot("window_update"); on { it.closeAll(); it.show(SliderWindow(it, "Background blur", 12, 30, 1, "") {}) }; shot("window_blur") }
-    @Test fun wallpaperRows() { open({ it.copy(wallpaper = "x") }); on { it.open(SettingsPage(it, 0)) }; repeat(6) { press(Btn.DOWN) }; shot("settings_lock_picture") }
+    @Test fun wallpaperRows() { open({ it.copy(wallpaper = "x") }); on { it.open(SettingsPage(it, 0)) }; repeat(7) { press(Btn.DOWN) }; shot("settings_lock_picture") }
 
     // ---- rc10: what changed, in every shape ----
     private val NEW = """[{"tag_name":"v0.9.0","body":"- The lockscreen comes up faster.\n- Two small fixes.","assets":[{"name":"Roost-0.9.0.apk","browser_download_url":"https://x/a.apk"}]}]"""

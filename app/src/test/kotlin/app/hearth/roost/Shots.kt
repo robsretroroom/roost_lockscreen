@@ -60,6 +60,10 @@ class PlayDevice : Device {
     var image: ByteArray? = null
     override fun pickImage(then: (java.io.InputStream?) -> Unit) = then(image?.inputStream())
     override fun hearthInstalled() = hearth
+    /** The background Hearth names, its bytes by their address, and how often Hearth was asked and a picture was read. */
+    var art: Art = Art.None; val arts = HashMap<String, () -> ByteArray>(); var artAsked = 0; var artRead = 0
+    override fun lastArt(): Art { artAsked++; return art }
+    override fun openArt(address: String): java.io.InputStream? { artRead++; return arts[address]?.invoke()?.inputStream() }
     /** A controller was noticed, though the setting "Controller" says how it looks. */
     var pad = true; override fun pad() = pad
     var clock24 = true; override fun h24() = clock24; var installs = 0
