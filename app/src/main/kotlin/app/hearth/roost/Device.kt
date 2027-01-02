@@ -32,6 +32,9 @@ interface Device {
     /** Lets the person choose a picture. [then] gets it opened, or null when it can't be read; it isn't called when nothing was chosen. */
     fun pickImage(then: (java.io.InputStream?) -> Unit) {}
     fun hearthInstalled(): Boolean = false
+    /** The background of the game played last, as Hearth has it, and that picture, opened. Takes a moment. */
+    fun lastArt(): Art = Art.None
+    fun openArt(address: String): java.io.InputStream? = null
     /** A controller is built in, connected or was used. */
     fun pad(): Boolean = app.hearth.roost.firelight.FireController.device != null
     /** The texts that lie in the app itself: licences and what changed. */

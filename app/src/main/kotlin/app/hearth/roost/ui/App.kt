@@ -105,11 +105,20 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
     val link = HearthLink(this)
     /** The wallpaper, blurred and ready to draw. */
     var picture by mutableStateOf<android.graphics.Bitmap?>(null); private set
-    fun loadPicture() { val n = s.wallpaper; val l = blur; if (n.isEmpty()) { picture = null; return }; work({ wallpaper.picture(n, l) }) { p -> if (s.wallpaper == n && blur == l) picture = p } }
+    fun loadPicture() { artSoon(); val n = s.wallpaper; val l = blur; if (n.isEmpty()) { picture = null; return }; work({ wallpaper.picture(n, l) }) { p -> if (s.wallpaper == n && blur == l) picture = p } }
     /** The blur of the wallpaper: Hearth's while Roost matches it and Hearth hands it over, else Roost's own. */
     val blur: Int get() = link.blur ?: s.bgBlur
     fun chooseWallpaper() = device.pickImage { i -> work({ i?.let { wallpaper.take(it, device.now()) } }) { n -> if (n == null) say("That image can’t be read. Choose another one", false) else useWallpaper(n) } }
-    fun useWallpaper(n: String) { change { it.copy(wallpaper = n) }; loadPicture(); work({ wallpaper.keepOnly(n) }) {}; say(if (n.isEmpty()) "Image removed" else "Your lockscreen has a new picture") }
+    /** "Artwork of the last game", which comes before the wallpaper. */
+    val artwork: app.hearth.roost.Artwork = app.hearth.roost.Artwork(File(dir, "artwork"), wallpaper.decode, device::lastArt, device::openArt, { s.lastArt }, { s.hearthBlur.takeIf { it >= 0 && s.matchHearth } ?: s.bgBlur }, { f, then -> work(f, then) }, { t -> scope.launch { keeper.note(t) } })
+    // (its blur is the one Hearth named last, also before Hearth has answered after a start: or the copy would be made twice)
+    /** It is switched on, and Hearth is there. */
+    val showsArt get() = s.lastArt && link.there
+    fun useArt(on: Boolean) { change { it.copy(lastArt = on) }; if (on) artwork.ask() else artwork.off() }
+    /** The blur may still be moving: the copy is made once it stands still. */
+    private fun artSoon() { if (!s.lastArt) return; soon?.cancel(); soon = later(500) { artwork.ask() } }
+    private var soon: Job? = null
+    fun useWallpaper(n: String) { change { it.copy(wallpaper = n) }; loadPicture(); work({ wallpaper.keepOnly(n) }) {}; say(if (n.isEmpty()) "Image removed" else if (showsArt) "Image saved. It shows when a game has no artwork" else "Your lockscreen has a new picture") }
     val updates = Updates(this, File(dir, "updates"))
 
     // one after the other: the newest settings are the ones that stay
@@ -185,7 +194,7 @@ class App(val device: Device, private val store: Store, dir: File, val keeper: K
 
     // ---- the lockscreen ----
 
-    init { wallpaper.failed = { keeper.note("An image couldn’t be read: ${it.javaClass.simpleName}") }; loadPicture() }
+    init { wallpaper.failed = { keeper.note("An image couldn’t be read: ${it.javaClass.simpleName}") }; artwork.load(); loadPicture() }
     init { keeper.changed = { guard = keeper.state } }
     /** Turns Roost on or off, and says what is in the way. */
     fun turn(on: Boolean, then: (Boolean) -> Unit = {}) {

@@ -239,7 +239,7 @@ class Locker(private val app: RoostApp) : Keeper {
 
     // ---- the last game ----
 
-    fun readGame() { app.app.work({ LastGame.ask(app) }) { g -> game = g } }
+    fun readGame() { app.app.work({ LastGame.ask(app) }) { g -> game = g }; app.app.artwork.ask() }
     private fun glow(g: Game): Bitmap? { val art = g.art ?: g.cover ?: return null; val d = app.app.pal.isDark; glows?.let { (a, b) -> if (a === art && dark == d) return b }; return runCatching { fireGlow(art, d) }.getOrNull()?.also { glows = art to it; dark = d } }
 
     // ---- nothing may flash ----

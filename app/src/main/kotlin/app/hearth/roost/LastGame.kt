@@ -26,6 +26,10 @@ object LastGame {
     /** Asks Hearth. Null when Hearth isn't there, is too old, has no game, or something else went wrong. Takes a moment. */
     fun ask(ctx: Context): Game? = runCatching { read(ctx.contentResolver.call(uri, "last", null, null)) { a -> picture(ctx, a) } }.getOrNull()
 
+    /** Only where the game's background is, without reading it. */
+    fun art(ctx: Context): Art = runCatching { art(ctx.contentResolver.call(uri, "last", null, null)) }.getOrDefault(Art.Unknown)
+    fun art(b: Bundle?): Art = if (b == null) Art.Unknown else b.getString("art")?.takeIf { it.isNotEmpty() && b.getInt("format", 0) >= 1 }?.let { Art.At(it) } ?: Art.None
+
     fun read(b: Bundle?, picture: (String) -> Bitmap?): Game? {
         if (b == null || b.isEmpty || b.getInt("format", 0) < 1) return null
         val title = b.getString("title").orEmpty(); if (title.isBlank()) return null

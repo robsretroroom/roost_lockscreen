@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0-rc33
+**Firelight:** the game you played last, behind the lockscreen.
+
+- New in Settings, Lockscreen: "Artwork of the last game", off at first. It puts that game's background from Hearth behind the lockscreen, softened by "Background blur". It needs Hearth, and works with "Last played game" off too.
+- When a game has no artwork, your own image shows, or the background of the theme.
+- Roost keeps one blurred copy, so the lockscreen never waits for it. The copy goes when you turn the switch off, or when you hide the game in Hearth.
+
+For developers: this version uses kit gamma, https://github.com/robsretroroom/firelight_kit/tree/a0cf8f7
+
 ## 0.3.0-rc32
 **Firelight:** one press of B never does something in two apps.
 

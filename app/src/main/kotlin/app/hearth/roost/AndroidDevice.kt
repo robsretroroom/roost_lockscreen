@@ -56,5 +56,8 @@ class AndroidDevice(private val ctx: Context) : Device {
     override fun pickImage(then: (java.io.InputStream?) -> Unit) { pick?.invoke(then) }
     override fun leave() { window?.moveTaskToBack(true) }
     override fun hearthInstalled() = runCatching { ctx.packageManager.getPackageInfo(BuildConfig.HEARTH_PACKAGE, 0); true }.getOrDefault(false)
+    // gone with Hearth itself, or an older Hearth that hands over no game
+    override fun lastArt(): Art = if (ctx.packageManager.resolveContentProvider(LastGame.uri.authority!!, 0) == null) Art.None else LastGame.art(ctx)
+    override fun openArt(address: String) = Uri.parse(address).takeIf { it.scheme == "content" }?.let(ctx.contentResolver::openInputStream)
     override fun asset(name: String): String? = runCatching { ctx.assets.open(name).use { it.readBytes().decodeToString() } }.getOrNull()
 }

@@ -57,7 +57,7 @@ fun LockScreen(app: App, m: LockModel, uptime: () -> Long, still: Float? = null,
     val g0 = m.game; if (starting && go == 1f && g0 != null) { FireStartingCard(g0.title, g0.cover, m.glow, pal, animate = a); return@Units }
 
     // the veil over the picture is Hearth's: the words read on any picture
-    val own = app.picture
+    val own = app.artwork.behind(m) ?: app.picture
     FireBackdrop(pal, art = if (own == null) null else ({
         // a game without any artwork starts on the plain warm room, as in Cauldron and Skewer
         Box(Modifier.fillMaxSize().alpha(if (m.glow == null) 1f - go else 1f)) { Image(own.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop); FireVeil(pal) } })) {

@@ -23,6 +23,9 @@ SITUATIONS=(
   "while the picture waits: the game's app crashes"
   "no game follows"
   "the screen goes off while the picture waits"
+  "the last game's artwork is missing: locked, killed, back and unlocked"
+  "the last game's artwork is broken: locked, killed, back and unlocked"
+  "the last game's artwork is very large: locked, killed, back and unlocked"
   "a restart while it is locked"
 )
 PASSED="${RUNNER_TEMP:-/tmp}/lockout-passed"; rm -f "$PASSED"
@@ -78,6 +81,13 @@ M
   adb push /tmp/m.sh /data/local/tmp/m.sh > /dev/null; local o n; o=$(adb shell "su 0 sh /data/local/tmp/m.sh '$1'" 2>&1 | tr -d '\r'); n=$(echo "$o" | grep -oE 'free after [0-9]+' | grep -oE '[0-9]+'); say "$2: ${n:-?} ms"
   [ -n "$n" ] && [ "$n" -le $LIMIT ] || fail "$2: free only after ${n:-?} ms ($o)"; }
 game() { adb shell settings put global roost_test_game "$1"; adb shell settings put global roost_test_card "$2"; }
+# artwork <missing|broken|large> <what the log or the folder has to say>: behind the lockscreen, and everything as without it
+artwork() { adb shell settings put global roost_test_art "$1"; cp /tmp/lo/settings.json /tmp/settings.off; sed 's/^{/{"lastArt":true,/' /tmp/settings.off > /tmp/lo/settings.json; fresh; waitfor "$1: Roost has looked at it" 60 "$2"
+  lock; curtain && say "ok: $1: with its picture" || fail "$1: without its picture"; pad 80 172 580; sleep 1; on LockActivity && say "ok: $1: still locked" || fail "$1: Home or recent apps got past it"; measured 'kill -9 $P' "$1: Roost is killed"; usable "$1: after it was killed"
+  waitfor "$1: Roost is back by itself" 40 running; stateon && say "ok: $1: it is still on" || fail "$1: it turned itself off"; waitfor "$1: with its Home service" 25 has "$OWN"; lock; unlock; waitfor "$1: the buttons unlock" 8 settings; waitfor "$1: nothing of it is left" 3 not curtain; usable "$1: after unlocking"
+  [ "$1" = large ] && ! madeit && fail "$1: the copy is gone"; adb shell settings delete global roost_test_art > /dev/null; cp /tmp/settings.off /tmp/lo/settings.json; }
+unread() { sh_ "cat $F/log.txt" | grep -q "The artwork couldn.*t be read"; }
+madeit() { sh_ "ls $F/artwork" | grep -q "^art-.*png"; }
 ingame() { on 'other.FakeGame'; }
 # counted: names and counts the situations this half went through
 counted() { local i; say "$MODE: ${#RAN[@]} of ${#SITUATIONS[@]} situations"; for i in "${!RAN[@]}"; do say "  $((i + 1)). ${RAN[i]}"; done
@@ -125,7 +135,7 @@ still() { if on LockActivity; then say "ok: $1: the lockscreen is back"; curtain
 fresh() {
   # first the helper of the last round, or it would start Roost again
   sh_ "rm -f $F/guard/stay"; sleep 5; adb shell am force-stop $P; root_off > /dev/null; adb shell cmd statusbar send-disable-flag none; adb shell settings put secure enabled_accessibility_services "$O"; adb shell settings put secure accessibility_enabled 1; adb shell locksettings set-disabled true > /dev/null
-  sh_ "rm -rf $F/guard $F/log.txt"; root_on; put; adb shell am start -W -n $P/app.hearth.roost.MainActivity > /dev/null; waitfor "its Home service is on, beside the other" 25 has "$OWN"; waitfor "and Android has connected it" 10 bound 'Roost'; }
+  sh_ "rm -rf $F/guard $F/log.txt $F/artwork"; root_on; put; adb shell am start -W -n $P/app.hearth.roost.MainActivity > /dev/null; waitfor "its Home service is on, beside the other" 25 has "$OWN"; waitfor "and Android has connected it" 10 bound 'Roost'; }
 put() { for f in guard.json settings.json test-root combination.json; do if [ -f /tmp/lo/$f ]; then adb push /tmp/lo/$f /data/local/tmp/$f > /dev/null; sh_ "cp /data/local/tmp/$f $F/$f; chown $U:$U $F/$f; restorecon $F/$f" > /dev/null; else sh_ "rm -f $F/$f"; fi; done; }
 
 # on a slow computer Android's launcher may freeze while Android starts, and its "not responding" window takes every button. Only here, before Roost ever started, is it
@@ -177,6 +187,9 @@ for HALF in "${HALVES[@]}"; do MODE="$HALF a combination"; RAN=()
   step "while the picture waits: the game's app crashes"; game crashes 1; fresh; lock; start_ 0 $LIMIT ':' "the game's app crashes" lock_too; still "the game crashed"
   step "no game follows"; game closes 1; fresh; lock; start_ 0 $LIMIT ':' "nothing opens" lock_too; still "nothing opened"
   step "the screen goes off while the picture waits"; game silent 1; fresh; lock; begin_ > /dev/null; adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; waitfor "locked as after any other lock" 10 on LockActivity; waitfor "blocked" 5 blocked; sleep 5; on LockActivity && curtain && say "ok: and it stays" || fail "the old start took the new lock away"; unlock; waitfor "unlocked, the game is there" 6 ingame; usable "after the screen went off"
+  step "the last game's artwork is missing: locked, killed, back and unlocked"; artwork missing unread
+  step "the last game's artwork is broken: locked, killed, back and unlocked"; artwork broken unread
+  step "the last game's artwork is very large: locked, killed, back and unlocked"; artwork large madeit
   step "a restart while it is locked"; fresh; lock; sh_ sync; adb reboot; sleep 5; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 1; done; sleep 15; curtain && fail "the sheet is there after a restart" || say "ok: no sheet"; usable "after the restart"
   counted
 done

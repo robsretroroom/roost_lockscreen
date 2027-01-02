@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  * The person's own picture behind the lockscreen. Roost keeps a copy of its own, no larger than a screen needs, so it stays when the picture is moved or
  * deleted. It is blurred once, beforehand, the way Hearth does it and with the same setting, never while it is drawn.
  */
-class Wallpaper(private val dir: File, private val decode: (File) -> Bitmap = ::read) {
+class Wallpaper(private val dir: File, val decode: (File) -> Bitmap = ::read) {
     private var kept: Triple<String, Int, Bitmap>? = null
     private fun file(name: String) = File(dir, name)
     fun there(name: String) = name.isNotEmpty() && file(name).isFile
