@@ -5,7 +5,8 @@ Newest test version: **0.3.0-rc32**, [release](https://github.com/robsretroroom/
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-Nothing yet.
+- Look at the first release that skips the tests because they passed on `firelight-kit` before (since `3172722`): `tested`, `app` and `release` run, `pictures` and `device` are skipped. Only tried outside GitHub so far.
+- To ask Paul: the full check still takes 24 minutes, all of it `tools/lockout-test.sh`. Its steps could be split over two or three machines, each step once. The pictures take 4 minutes, the real Android 11.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
