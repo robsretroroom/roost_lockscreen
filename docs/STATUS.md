@@ -1,7 +1,7 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc31**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc31), commit `9f876cf` (the head of `release-0.3.0-rc31`),
-**versionCode 11**, **kit alpha** (`283e6b6`, 44 in the code). From now on a round has the same number in all seven apps, so rc11 to rc30 don't exist.
+Newest test version: **0.3.0-rc32**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc32), commit `36be33a` (the head of `release-0.3.0-rc32`),
+**versionCode 12**, **kit beta** (`d27003c`, 45 in the code). Since rc31 a round has the same number in all seven apps.
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
@@ -12,6 +12,7 @@ Nothing yet.
   the log (Settings, System) *before* he restarts. Since rc2 Roost checks after unlocking whether the buttons reach the open app, and the log names the controllers Android sees.
 
 ## What only Paul can try, on the G2
+- From rc32: open Roost from Hearth's page "Apps" and close it with B: Hearth has to stay on "Apps".
 - From rc31: the accent on Light on the real screen, and the preview of each theme. The chime for "Check for updates" and for a finished download; go to another app while it loads: silent there, one chime back in Roost.
   With Match Hearth on, tap a locked row: the message, no sound.
 - From rc10: hold the hint with a finger near the bar's upper edge; Select while the combination is asked; the sound volume by finger and with "Cancel"; the next update after allowing "Install apps" (it should go
