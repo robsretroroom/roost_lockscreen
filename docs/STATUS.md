@@ -5,7 +5,13 @@ Newest test version: **0.3.0-rc31**, [release](https://github.com/robsretroroom/
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-Nothing yet.
+**0.3.0-rc32 with kit beta** (`19a7400`, 45 in the code), versionCode 12. Everything stands in [`rounds/rc32.md`](https://github.com/robsretroroom/firelight_kit/blob/main/rounds/rc32.md): "For every app" and "Roost". Read it again before building. For Roost that is:
+- **Closing with B:** `MainActivity` acts when B goes down. The first page of the settings and the first step of the setup (`device.leave()`) leave only when B is let go, if it went down in Roost on that same page. A press that
+  Android cancels, or that is still going on when Roost goes to the back, closes nothing. Test both halves. B is the button that means "back", so A with Hearth's or the user's other layout, and Escape.
+- **"Learn the confirm button":** `FireSettingWords.LEARN` and `LEARN_SUB`; where Hearth sets the buttons the row stays as it is.
+- **`fireCardHeight`** for the rows of the first page and for its scrolling during the tour.
+- Nothing to do for the bar behind a window (the dimmed layer already covers it), a menu that moves, and "See-through menus".
+- Tried in a copy on 2 January 2027 with the kit and the learn row: all 449 tests passed, only the 15 pictures of "Controls" changed.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
