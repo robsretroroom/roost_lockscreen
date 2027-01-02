@@ -1,27 +1,11 @@
 # Where Roost stands
 
-Newest test version: **0.3.0-rc32**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc32), commit `36be33a` (the head of `release-0.3.0-rc32`),
-**versionCode 12**, **kit beta** (`d27003c`, 45 in the code). Since rc31 a round has the same number in all seven apps.
+Newest test version: **0.3.0-rc33**, [release](https://github.com/robsretroroom/roost_lockscreen/releases/tag/v0.3.0-rc33), commit `0d38f3b` (the head of `release-0.3.0-rc33`),
+**versionCode 13**, **kit gamma** (`a0cf8f7`, 46 in the code). Since rc31 a round has the same number in all seven apps.
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-- Look at the first release that skips the tests because they passed on `firelight-kit` before (since `3172722`): `tested`, `app` and `release` run, `pictures` and `device` are skipped. Only tried outside GitHub so far.
-
-### 0.3.0-rc33, with kit gamma (`a0cf8f71c6be965228ed46d54a8151a32290cded`, 46 in the code): Paul, 2 January 2027, 13:53
-The round is `rounds/rc33.md` on the kit's `main` ("For every app" and "Roost"), the picture `mockups/29-last-artwork-and-match-hearth.jpg`, 1 and 2. The kit itself changes nothing in Roost.
-- **"Artwork of the last game":** a switch at the top of "Background", off at first, locked without Hearth. The game's background from Hearth, read up to 1920, with the blur and veil of an own image. It works with "Last played game"
-  off too. Starting the game goes on into the same card as today. No artwork: the own image, else the theme's background.
-- **One blurred copy,** made when the game or its picture changes (the address Hearth gives has the file's time in it), never while the lockscreen opens, and deleted when the switch goes off. If making it fails, the last good
-  background stays. When Hearth names no game any more, or the game gets hidden there, the copy goes.
-- **How it is built:** apart from the question for the game, so the card and X never wait for the picture. A lockscreen that is up keeps its background until it is gone. Another blur makes the copy anew from Hearth's picture. A picture
-  on which Roost ended once isn't tried again until it changes. `guard/` stays as it is; in `Locker.kt` only `readGame` also asks for the picture.
-- **Tests:** the lockout test runs first and in full (`[only lockout]`): its 18 situations as they are, and three new ones in both halves with the switch on, for a picture that is missing, broken and very large. In each Roost locks, is killed,
-  comes back and unlocks. Compare every changed screen in every shape; large letters don't count for Roost.
-- **Words that neither the round nor the mockup has** (proposed to Paul, no answer yet):
-  - "Background blur" also shows with only the artwork on. Its line says "Softens your custom background image". Proposed then: "Softens the picture behind the lockscreen"; the long text: "Softens the picture behind the lockscreen, as in
-    Hearth. At 0 it is sharp."
-  - Choosing an image while the switch is on says "Your lockscreen has a new picture", which isn't true while the game's artwork shows. Proposed then: "Image saved. It shows when a game has no artwork".
-- Release it when every test passed and only the expected pictures changed. **Stop before it if anything about locking or unlocking had to change.** The report has ten lines at most.
+- Proposed to Paul, no answer yet: "Remove image" says "Brings the background of the theme back." With "Artwork of the last game" on that isn't true while the artwork shows. Then: "Takes your own picture away. It stays where it is."
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
@@ -30,7 +14,11 @@ The round is `rounds/rc33.md` on the kit's `main` ("For every app" and "Roost"),
 ## What only Paul can try, on the G2
 Only what is new in a version, in five short lines at most. It goes out again with the next version, unless Paul reports something: then it is a fault (Paul, 2 January 2027).
 
-Nothing: he closed the whole list on 2 January 2027, that of 0.3.0-rc32 too.
+0.3.0-rc33:
+- Settings, Lockscreen: turn on "Artwork of the last game" and lock. The last game's background is behind the lockscreen, and the time reads well on it.
+- Play another game in Hearth and lock again: its artwork, and nothing flashes or changes while the lockscreen comes up.
+- A game without artwork: your own image, else the theme's background.
+- Turn the switch off: the background is as before.
 
 ## Paul's decisions that stand neither in the guide nor in the code
 - How we check (1 January 2027): look at every screen to the end first. If something is cut off, overlaps or newly scrolls, stop once and show Paul everything together, with a proposal for each.
@@ -80,6 +68,10 @@ Nothing: he closed the whole list on 2 January 2027, that of 0.3.0-rc32 too.
   `repo1.maven.org` is refused, `-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2` in `JAVA_TOOL_OPTIONS` gets Robolectric's Android from the same library. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
 - **Which app was open** (`WhichApp.kt`): one question before the lockscreen comes, and after a miss a second one beside everything that locks, in a third root session. Only a known app is kept while Roost
   stays locked. Roost's lockscreen is never an answer; its settings are one like any other app, but only the first time. No answer: no card and no X, and the log says why.
+- **Artwork of the last game** (`Artwork.kt`): one blurred copy in `files/artwork`, its name made from Hearth's address and the blur. One thing after the other, apart from the question for the game. A lockscreen keeps the background it
+  began with (`behind`). No answer from Hearth or a picture that can't be read: the last good one stays. No game, a hidden one or no artwork: the copy goes. The file `trying` is there while a picture is read: when Roost ended on it, that
+  picture isn't tried again until it changes or the switch goes off. `FakeHearth` names a missing, a broken and a very large picture (`roost_test_art`).
+- A release skips the tests when the full check has passed for this very code on `firelight-kit` before. rc33 was the first: about four minutes.
 - **Messages** (`App.say`, `App.chime`): Roost's own window says with `onScreen` whether it is in front. While it isn't, messages wait in `App`, and a version found by itself waits in `Updates.untold` until nothing is
   in the way (`App.free`). A press whose answer comes a moment later as a message calls `Sounds.answered()`, so only the chime is heard. What asks root first keeps the sound of the press, because that can take seconds.
 - **B that closes Roost** (`Leaving` in `Keys.kt`): a page whose `back()` takes Roost off the screen says so with `leaves`; B then acts when it is let go. Everything else still acts when a button goes down.
@@ -92,7 +84,7 @@ Nothing: he closed the whole list on 2 January 2027, that of 0.3.0-rc32 too.
 - **The picture at the start of a game** (lockout test): the stand-in game notes when it reports its card (`FakeGame`, on the clock of `/proc/uptime`), and the picture never goes before that note, or the step fails. In the step
   with two seconds it goes at most 1000 ms after it (556 to 638 in sixteen tries on 1 January 2027). Before, only the whole time was measured, and GitHub's machines differ too much for that.
 - An older Hearth hands over no `card` and no `backgroundBlur`. Since kit 40 Cauldron and Skewer say up to 600 ms later that their card is there.
-- The lockout test runs in two halves on two machines. Each has to go through the 18 `SITUATIONS` its script names, and the job `complete` wants to see every part: a missing one fails the run, so no release can rely on it.
+- The lockout test runs in two halves on two machines. Each has to go through the 21 `SITUATIONS` its script names, and the job `complete` wants to see every part: a missing one fails the run, so no release can rely on it.
 - The lockout test clears a frozen launcher away only before Roost ever starts, and says so. Later a frozen window is a failure.
 - The bottom edge belongs to Android's gestures: a finger on a hint can bring the launcher to the front. `Locker.backTo` brings the open app back. It can also take the lockscreen's focus in the
   middle of a hold (seen once on 1 January 2027): the hold is dropped, Roost comes back half a second later, still locked, and the next hold works. Near the bar's upper edge a finger is out of that area:
