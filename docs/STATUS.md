@@ -12,20 +12,9 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
   the log (Settings, System) *before* he restarts. Since rc2 Roost checks after unlocking whether the buttons reach the open app, and the log names the controllers Android sees.
 
 ## What only Paul can try, on the G2
-- From rc32: open Roost from Hearth's page "Apps" and close it with B: Hearth has to stay on "Apps".
-- From rc31: the accent on Light on the real screen, and the preview of each theme. The chime for "Check for updates" and for a finished download; go to another app while it loads: silent there, one chime back in Roost.
-  With Match Hearth on, tap a locked row: the message, no sound.
-- From rc10: hold the hint with a finger near the bar's upper edge; Select while the combination is asked; the sound volume by finger and with "Cancel"; the next update after allowing "Install apps" (it should go
-  on by itself); each permission's window in Settings, System.
-- From rc3, no answer yet: "Clear all" in the recent apps (Roost has to come back by itself); the real Home button while locked (does the G2 hand it to `HomeKeyService` at all?); the splash sound.
-- From rc4: hold X with the newest Hearth, Cauldron and Skewer: no gap, no jump, no flash. An older Hearth hands over no `card` and no `backgroundBlur`. Since kit 40 Cauldron and Skewer (both on kit 43
-  now) say up to 600 ms later that their card is there.
-- From rc5: the sound when the power button turns the screen off. Is it heard in full before the G2 sleeps, also over a game? Does it stay silent when the screen goes off by itself? The log (Settings, System)
-  says each time what the G2 named as the reason.
-- From rc8: the last game. With a game open: "STILL RUNNING", and holding A goes back to it. From Hearth: the card with X, every time. If the card is missing, copy the log: it says why.
-- From rc7: a button combination set inside the setup. Its hints stand where the setup's buttons were; those come back when the window closes.
-- From rc6: the setup again (Settings, System, "Run the setup again"), by touch and with the controller: the large buttons, and the key in "Back".
-- If the G2 keeps Home from the service: Home flashes nothing, Roost comes back to the front, and after unlocking the open app returns. LSPosed would be the next way (it is installed).
+Only what is new in a version, in five short lines at most. It goes out again with the next version, unless Paul reports something: then it is a fault (Paul, 2 January 2027).
+
+Nothing: he closed the whole list on 2 January 2027, that of 0.3.0-rc32 too.
 
 ## Paul's decisions that stand neither in the guide nor in the code
 - How we check (1 January 2027): look at every screen to the end first. If something is cut off, overlaps or newly scrolls, stop once and show Paul everything together, with a proposal for each.
@@ -63,11 +52,14 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 
 ## Later
 - A backup of the settings in the Hearth folder, as in the other apps, without the combination.
+- Only if Paul reports that the G2 keeps the real Home button from `HomeKeyService`: LSPosed would be the next way (it is installed). Until then Home flashes nothing, Roost comes back to the front, and after unlocking
+  the open app returns.
 
 ## Learned about building and testing
 - `Shots.cutout()` gives a picture test a real camera cutout. It sets it on the window too, because the kit asks the window itself where the camera is.
 - **The sound of the power button** (`OffSound.kt`) asks `dumpsys power` on a thread and in a root session of its own, so Magisk may report Roost twice after a start. An answer later than 1.5 seconds
   stays silent. `input keyevent KEYCODE_SLEEP` is not the power button, `KEYCODE_POWER` is. The emulator only goes off by itself with `stay_on_while_plugged_in` at 0.
+  The log says each time what Android named as the reason.
 - The tests run in Claude's own workspace too (SDK 36, Gradle 8.11.1, about two minutes), but only where Google's servers can be reached. Since 1 January 2027 they can (Paul allowed them). Where
   `repo1.maven.org` is refused, `-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2` in `JAVA_TOOL_OPTIONS` gets Robolectric's Android from the same library. Maven's server refuses many files at first; asking again once a minute with one worker gets them all.
 - **Which app was open** (`WhichApp.kt`): one question before the lockscreen comes, and after a miss a second one beside everything that locks, in a third root session. Only a known app is kept while Roost
@@ -76,13 +68,14 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
   in the way (`App.free`). A press whose answer comes a moment later as a message calls `Sounds.answered()`, so only the chime is heard. What asks root first keeps the sound of the press, because that can take seconds.
 - **B that closes Roost** (`Leaving` in `Keys.kt`): a page whose `back()` takes Roost off the screen says so with `leaves`; B then acts when it is let go. Everything else still acts when a button goes down.
 - Roost's texts don't follow Android's font size (guide). `FitTest.largeLettersChangeNothing` compares the pictures point for point, so there is no second set of them.
-- There is no Android here to run: only GitHub's emulator (320 × 640, slow, two to four times slower when many jobs run). Full check about 25 minutes, almost all of it the lockout test.
+- There is no Android here to run: only GitHub's emulator (320 × 640, slow, two to four times slower when many jobs run). Full check about 14 minutes; the longest part is a half of the lockout test.
 - The real Home button exists there only through `uinput`. `UiAutomation` turns accessibility services off unless it gets `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`.
 - A force stop takes Roost's service out of Android's accessibility list and stops `BOOT_COMPLETED`: `Guard.settle()` puts everything back. The G2 force-stops an app when its card is closed.
 - Android writes down that an app runs again only after about ten seconds: a test that reboots at once finds it stopped. A frozen launcher's window takes every button: `on-android.sh` clears it.
 - `input keyevent KEYCODE_APP_SWITCH` can bring the recent apps seconds later on a slow emulator, in the middle of the next press: `DeviceTest.recents()` waits until they have come and gone.
 - **The picture at the start of a game** (lockout test): the stand-in game notes when it reports its card (`FakeGame`, on the clock of `/proc/uptime`), and the picture never goes before that note, or the step fails. In the step
   with two seconds it goes at most 1000 ms after it (556 to 638 in sixteen tries on 1 January 2027). Before, only the whole time was measured, and GitHub's machines differ too much for that.
+- An older Hearth hands over no `card` and no `backgroundBlur`. Since kit 40 Cauldron and Skewer say up to 600 ms later that their card is there.
 - The lockout test runs in two halves on two machines. Each has to go through the 18 `SITUATIONS` its script names, and the job `complete` wants to see every part: a missing one fails the run, so no release can rely on it.
 - The lockout test clears a frozen launcher away only before Roost ever starts, and says so. Later a frozen window is a failure.
 - The bottom edge belongs to Android's gestures: a finger on a hint can bring the launcher to the front. `Locker.backTo` brings the open app back. It can also take the lockscreen's focus in the
