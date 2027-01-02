@@ -21,7 +21,8 @@ kit or the guide here. If a rule is missing or unclear, stop and tell Paul, so h
 - **Android's SDK:** Paul accepts Google's licence for it. Every chat for this app may download the SDK into its own workspace, outside the repository, without asking again. If Google's servers can't be
   reached from there, don't look for a way around it: GitHub builds.
 - On GitHub every push to `firelight-kit` runs the full check: the app, the pictures, and a real Android 15 with root: `DeviceTest`, `tools/restart-test.sh`, `tools/lockout-test.sh`.
-  In a commit message `[only DeviceTest]` or `[only lockout]` runs just that, `[skip ci]` nothing.
+  In a commit message `[only DeviceTest]` or `[only lockout]` runs just that, `[skip ci]` nothing. The lockout test runs on two machines, `without` and `with` a combination;
+  a new situation is added to `SITUATIONS` in its script too.
 - A change in `guard/` needs a test in `WatcherTest`, `GuardTest` or `CombinationTest`, and one on the real Android where Android itself has a say.
 - **The guide's "Testing without waiting" counts:** no test and no picture is dropped. After a failed run find everything that is wrong, put it right in one go and run only the classes that failed; the full run comes once, at the end.
   `tools/firelight-pictures.py`, `tools/already-tested.sh`, `QuickClock.kt` and `FreshFrames.kt` are copies from the kit's repo: change nothing in them.

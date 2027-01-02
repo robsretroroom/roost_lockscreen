@@ -154,8 +154,10 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      # tests: DeviceTest and two restarts. lockout: Roost killed, hanging, without root and force-stopped, tools/lockout-test.sh
-      matrix: { part: [tests, lockout] }
+      # tests: DeviceTest and two restarts. lockout: Roost killed, hanging, without root and force-stopped, tools/lockout-test.sh, its two halves at the same time
+      matrix: { part: [tests, lockout-without, lockout-with] }
+    # What has really passed, one by one: "complete" wants to see all three
+    outputs: { tests: "${{ steps.passed.outputs.tests }}", without: "${{ steps.passed.outputs.without }}", with: "${{ steps.passed.outputs.with }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the Firelight kit
@@ -164,9 +166,10 @@ jobs:
         id: which
         env: { MESSAGE: "${{ github.event.head_commit.message }}", PART: "${{ matrix.part }}" }
         run: |
+          case "$PART" in tests) ;; *) echo "script=tools/lockout-test.sh ${PART#lockout-}" >> "$GITHUB_OUTPUT";; esac
           only=$(printf '%s' "$MESSAGE" | grep -oP '\[only \K\w+(?=\])' | head -1 || true)
           if [ -z "$only" ]; then echo "run=yes" >> "$GITHUB_OUTPUT"
-          elif [ "$only" = lockout ]; then { [ "$PART" = lockout ] && echo "run=yes" || echo "run=no"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
+          elif [ "$only" = lockout ]; then { [ "$PART" != tests ] && echo "run=yes" || echo "run=no"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
           elif [ "$PART" = tests ] && [ -f "app/src/androidTest/kotlin/app/hearth/roost/$only.kt" ]; then { echo "args=-Pandroid.testInstrumentationRunnerArguments.class=app.hearth.roost.$only"; echo "run=yes"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
           else { echo "run=no"; echo "only=yes"; } >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-java@v5
@@ -196,21 +199,53 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           disable-animations: false
-          script: ${{ matrix.part == 'lockout' && 'tools/lockout-test.sh' || format('tools/on-android.sh {0} && tools/restart-test.sh', steps.which.outputs.args) }}
+          script: ${{ steps.which.outputs.script || format('tools/on-android.sh {0} && tools/restart-test.sh', steps.which.outputs.args) }}
       - name: Every test class has run
         if: always() && steps.which.outputs.run == 'yes' && steps.which.outputs.only != 'yes' && matrix.part == 'tests'
         run: python3 tools/tests-ran.py app/src/androidTest/kotlin app/build/outputs/androidTest-results/connected
+      # The lockout test itself says which half has passed
+      - name: What has passed
+        id: passed
+        if: steps.which.outputs.run == 'yes' && steps.which.outputs.only != 'yes'
+        env: { PART: "${{ matrix.part }}" }
+        run: |
+          if [ "$PART" = tests ]; then echo "tests=yes" >> "$GITHUB_OUTPUT"
+          else while read -r half; do echo "$half=yes" >> "$GITHUB_OUTPUT"; done < "$RUNNER_TEMP/lockout-passed"; fi
       - name: What went wrong
         if: failure()
         run: grep -rhA40 "<failure" app/build/outputs/androidTest-results/connected | cut -c1-600 | head -400 || true
 
+  # Nothing may be missing. Without this a part that was left out would look like one that passed, here and for a release that relies on this run
+  complete:
+    needs: [tested, app, pictures, device]
+    if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[only ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part has passed
+        env:
+          APP: ${{ needs.app.result }}
+          PICTURES: ${{ needs.pictures.result }}
+          DEVICE: ${{ needs.device.result }}
+          ASKED: ${{ needs.tested.result }}
+          BEFORE: ${{ needs.tested.outputs.tested }}
+          TESTS: ${{ needs.device.outputs.tests }}
+          WITHOUT: ${{ needs.device.outputs.without }}
+          WITH: ${{ needs.device.outputs.with }}
+        run: |
+          echo "app $APP, screens $PICTURES, Android $DEVICE: tests ${TESTS:-missing}, lockout without a combination ${WITHOUT:-missing}, with one ${WITH:-missing}; tested before: ${BEFORE:-not asked}"
+          [ "$APP" = success ] || { echo "::error::The app was not built"; exit 1; }
+          if [ "$ASKED:$BEFORE:$PICTURES:$DEVICE" = success:yes:skipped:skipped ]; then echo "::notice::This very code has passed the full check before"; exit 0; fi
+          [ "$PICTURES:$DEVICE:$TESTS:$WITHOUT:$WITH" = success:success:yes:yes:yes ] || { echo "::error::Not every part has passed"; exit 1; }
+          echo "::notice::Every part has passed"
+
   # As in Wildfire: a pre-release with the APK and its checksum, for every new version with "rc". One that exists is never touched.
   release:
-    needs: [tested, app, pictures, device]
+    needs: [tested, app, pictures, device, complete]
     # The app is built and signed, and the tests have passed: all of them in this run, or all of them before, and then none of them was needed here
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref_name, 'release-') && !contains(github.event.head_commit.message, '[only ')
-      && needs.app.result == 'success'
+      && needs.app.result == 'success' && needs.complete.result == 'success'
       && ((needs.pictures.result == 'success' && needs.device.result == 'success')
       || (needs.tested.result == 'success' && needs.tested.outputs.tested == 'yes' && needs.pictures.result == 'skipped' && needs.device.result == 'skipped')) }}
     runs-on: ubuntu-latest
