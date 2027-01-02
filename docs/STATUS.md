@@ -7,6 +7,22 @@ No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decide
 ## The list for the next version (build only on "start")
 - Look at the first release that skips the tests because they passed on `firelight-kit` before (since `3172722`): `tested`, `app` and `release` run, `pictures` and `device` are skipped. Only tried outside GitHub so far.
 
+### 0.3.0-rc33, with kit gamma (`a0cf8f71c6be965228ed46d54a8151a32290cded`, 46 in the code): Paul, 2 January 2027, 13:53
+The round is `rounds/rc33.md` on the kit's `main` ("For every app" and "Roost"), the picture `mockups/29-last-artwork-and-match-hearth.jpg`, 1 and 2. The kit itself changes nothing in Roost.
+- **"Artwork of the last game":** a switch at the top of "Background", off at first, locked without Hearth. The game's background from Hearth, read up to 1920, with the blur and veil of an own image. It works with "Last played game"
+  off too. Starting the game goes on into the same card as today. No artwork: the own image, else the theme's background.
+- **One blurred copy,** made when the game or its picture changes (the address Hearth gives has the file's time in it), never while the lockscreen opens, and deleted when the switch goes off. If making it fails, the last good
+  background stays. When Hearth names no game any more, or the game gets hidden there, the copy goes.
+- **How it is built:** apart from the question for the game, so the card and X never wait for the picture. A lockscreen that is up keeps its background until it is gone. Another blur makes the copy anew from Hearth's picture. A picture
+  on which Roost ended once isn't tried again until it changes. `guard/` stays as it is; in `Locker.kt` only `readGame` also asks for the picture.
+- **Tests:** the lockout test runs first and in full (`[only lockout]`): its 18 situations as they are, and three new ones in both halves with the switch on, for a picture that is missing, broken and very large. In each Roost locks, is killed,
+  comes back and unlocks. Compare every changed screen in every shape; large letters don't count for Roost.
+- **Words that neither the round nor the mockup has** (proposed to Paul, no answer yet):
+  - "Background blur" also shows with only the artwork on. Its line says "Softens your custom background image". Proposed then: "Softens the picture behind the lockscreen"; the long text: "Softens the picture behind the lockscreen, as in
+    Hearth. At 0 it is sharp."
+  - Choosing an image while the switch is on says "Your lockscreen has a new picture", which isn't true while the game's artwork shows. Proposed then: "Image saved. It shows when a game has no artwork".
+- Release it when every test passed and only the expected pictures changed. **Stop before it if anything about locking or unlocking had to change.** The report has ten lines at most.
+
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
   the log (Settings, System) *before* he restarts. Since rc2 Roost checks after unlocking whether the buttons reach the open app, and the log names the controllers Android sees.
