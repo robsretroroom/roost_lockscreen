@@ -5,7 +5,8 @@ Newest test version: **0.3.0-rc33**, [release](https://github.com/robsretroroom/
 No full version yet. How we work stands in `CLAUDE.md`. "Paul's" means he decided it; the guide's own decisions are in the guide.
 
 ## The list for the next version (build only on "start")
-- Proposed to Paul, no answer yet: "Remove image" says "Brings the background of the theme back." With "Artwork of the last game" on that isn't true while the artwork shows. Then: "Takes your own picture away. It stays where it is."
+- **"Remove image", its long text** (Paul, 2 January 2027, 16:12): "Takes your image off the lockscreen. The picture itself stays where it is." Always the same, with and without "Artwork of the last game". It has to fit whole into
+  "About this setting" in every shape: `FitTest` checks it, and its picture is looked at.
 
 ## Open faults
 - **Dead buttons, once** (rc1): after a restart of the G2 no physical button worked in any app, touch did. Not reproduced, cause unknown, not certain that it was Roost. If it happens again, Paul copies
