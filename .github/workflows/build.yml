@@ -1,7 +1,8 @@
 name: Build
 
 # The full check of Roost: three jobs side by side. A push to a branch called release-… publishes that version
-# as a pre-release, and only when all of them passed. No other branch ever releases anything.
+# as a pre-release, and only when all of them passed: in this run, or for the very same code on firelight-kit before.
+# No other branch ever releases anything.
 # A commit message with "[only SomeTest]" runs just that test class, without comparing pictures, for quick rounds in between.
 
 on:
@@ -18,6 +19,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Only for a release: has the full check, the lockout test too, passed for this very code already?
+  tested:
+    if: ${{ startsWith(github.ref_name, 'release-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, actions: read }
+    outputs: { tested: "${{ steps.ask.outputs.tested }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: ask
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/already-tested.sh "$GITHUB_REPOSITORY" build.yml firelight-kit | tee -a "$GITHUB_OUTPUT"
+
   # The app itself, signed with its own key
   app:
     outputs: { signed: "${{ steps.signature.outputs.signed }}" }
@@ -78,6 +93,9 @@ jobs:
 
   # The screens: focus, logic, and a picture of every one of them
   pictures:
+    # Skipped only when this very code has passed the full check already. When that isn't sure, or the question itself failed, it runs
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -102,7 +120,7 @@ jobs:
         run: |
           only=$(printf '%s' "$MESSAGE" | grep -oP '\[only \K\w+(?=\])' | head -1 || true)
           if [ -z "$only" ]; then echo "args=" >> "$GITHUB_OUTPUT"; echo "run=yes" >> "$GITHUB_OUTPUT"
-          elif [ -f "app/src/test/kotlin/app/hearth/roost/$only.kt" ]; then { echo "args=--tests *.$only"; echo "run=yes"; echo "only=yes"; } >> "$GITHUB_OUTPUT"
+          elif [ -f "app/src/test/kotlin/app/hearth/roost/$only.kt" ]; then { echo "args=--tests *.$only"; echo "run=yes"; echo "only=yes"; echo "part=--part"; } >> "$GITHUB_OUTPUT"
           else { echo "run=no"; echo "only=yes"; } >> "$GITHUB_OUTPUT"; fi
 
       # --rerun: the tests really run each time, instead of coming out of Gradle's cache when only a text changed.
@@ -115,16 +133,13 @@ jobs:
         if: always() && steps.which.outputs.run == 'yes' && steps.which.outputs.only != 'yes'
         run: python3 tools/tests-ran.py app/src/test/kotlin app/build/test-results/testDebugUnitTest
 
-      # A changed picture alone never fails the job: it is shown here, and looked at.
+      # A changed picture alone never fails the job: it is shown here, and looked at. New and changed ones stand in the log, one line each: tools/firelight-pictures.py decode gets them back out
       - name: Compare the pictures
-        if: always() && steps.which.outputs.only != 'yes'
-        continue-on-error: true
-        run: python3 tools/firelight-pictures.py compare app/build/screens docs/firelight-pictures | cut -c1-400
-
-      # The pictures in the log too, one line each: tools/firelight-pictures.py decode gets them back out
-      - name: The pictures in the log
         if: always() && steps.which.outputs.run == 'yes'
-        run: for f in app/build/screens/*.png; do [ -f "$f" ] && echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done; true
+        continue-on-error: true
+        run: |
+          python3 -m pip install --break-system-packages --only-binary :all: pillow || true
+          python3 tools/firelight-pictures.py compare app/build/screens docs/firelight-pictures --show ${{ steps.which.outputs.part }}
 
       - uses: actions/upload-artifact@v4
         if: always() && steps.which.outputs.run == 'yes'
@@ -132,6 +147,9 @@ jobs:
 
   # The lockscreen on a real Android 15 with root: the screen goes off and on, Home is pressed, root goes away
   device:
+    # Skipped only when this very code has passed the full check already. When that isn't sure, or the question itself failed, it runs
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -188,8 +206,13 @@ jobs:
 
   # As in Wildfire: a pre-release with the APK and its checksum, for every new version with "rc". One that exists is never touched.
   release:
-    needs: [app, pictures, device]
-    if: github.event_name == 'push' && startsWith(github.ref_name, 'release-') && !contains(github.event.head_commit.message, '[only ')
+    needs: [tested, app, pictures, device]
+    # The app is built and signed, and the tests have passed: all of them in this run, or all of them before, and then none of them was needed here
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref_name, 'release-') && !contains(github.event.head_commit.message, '[only ')
+      && needs.app.result == 'success'
+      && ((needs.pictures.result == 'success' && needs.device.result == 'success')
+      || (needs.tested.result == 'success' && needs.tested.outputs.tested == 'yes' && needs.pictures.result == 'skipped' && needs.device.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

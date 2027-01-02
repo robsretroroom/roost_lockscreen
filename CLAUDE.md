@@ -23,13 +23,15 @@ kit or the guide here. If a rule is missing or unclear, stop and tell Paul, so h
 - On GitHub every push to `firelight-kit` runs the full check: the app, the pictures, and a real Android 15 with root: `DeviceTest`, `tools/restart-test.sh`, `tools/lockout-test.sh`.
   In a commit message `[only DeviceTest]` or `[only lockout]` runs just that, `[skip ci]` nothing.
 - A change in `guard/` needs a test in `WatcherTest`, `GuardTest` or `CombinationTest`, and one on the real Android where Android itself has a say.
+- **The guide's "Testing without waiting" counts:** no test and no picture is dropped. After a failed run find everything that is wrong, put it right in one go and run only the classes that failed; the full run comes once, at the end.
+  `tools/firelight-pictures.py`, `tools/already-tested.sh`, `QuickClock.kt` and `FreshFrames.kt` are copies from the kit's repo: change nothing in them.
 - **If the lockout test can't run or fails, nothing is released.** A test that fails now and then is a fault until its cause is known: run it several times side by side with a `matrix`.
 
 ## A test version ("rc")
 1. What Paul reports or wishes goes on the list in `docs/STATUS.md`. **Build nothing until he says "start".**
 2. "start": raise `versionName` and, by one, `versionCode` in `app/build.gradle.kts`; write its part of `CHANGELOG.md` and name the kit's commit there. Do the lockout protection first.
 3. Push to `firelight-kit`: that never releases anything. Every test has to run and pass, and only the expected pictures may change.
-4. Push the same commit to `release-<version>` (such as `release-0.3.0-rc4`): the workflow tests again and publishes the pre-release, signed. Check the file, its checksum and its signature.
+4. Push the same commit to `release-<version>` (such as `release-0.3.0-rc4`): the workflow publishes the pre-release, signed. It tests again unless the full check has passed for this very code (`tools/already-tested.sh`). Check the file, its checksum and its signature.
 5. Bring `docs/STATUS.md` up to date, then report in **ten lines at most**: version, tests, changed pictures and why, what only Paul can try.
 
 You release it yourself. **Stop before the release and report first** when backups, restoring, saves, or deleting and moving files change, when data could get lost, when somebody could get
